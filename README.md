@@ -51,7 +51,7 @@ Bu repository, FinTechBankX DDD/EDA dönüşümünde **svc-pay-recurring-mandate
 
 ### 4.4 Technology (owner: technology-architect; cicd-devsecops for the pipeline)
 
-- **Current state:** Java 23, Spring Boot `3.3.6` BOM (`spring-boot-starter-web`, `data-jpa`, `security`, `oauth2-resource-server`, `spring-kafka`), cryptographic JWT (`RS256`/`ES256`/`PS256`) + RFC 9449 DPoP (`cnf.jkt`, `htm`, `htu`, `ath`, `jti` replay protection), `@PreAuthorize` from verified JWT claims only (no `X-RBAC-Scopes` bypasses), JaCoCo >= 85% line coverage, Redocly OpenAPI 3.1 lint, `oasdiff` breaking-change guard, `gitleaks`, and `cvedetector-scan`.
+- **Current state:** Java 21 LTS ([ADR-0001](docs/adr/ADR-0001-java-21-lts-toolchain.md)), Spring Boot `3.3.6` BOM (`spring-boot-starter-web`, `data-jpa`, `security`, `oauth2-resource-server`, `spring-kafka`), cryptographic JWT (`RS256`/`ES256`/`PS256`) + RFC 9449 DPoP (`cnf.jkt`, `htm`, `htu`, `ath`, `jti` replay protection), `@PreAuthorize` from verified JWT claims only (no `X-RBAC-Scopes` bypasses), JaCoCo >= 85% line coverage, Redocly OpenAPI 3.1 lint, `oasdiff` breaking-change guard, `gitleaks`, and `cvedetector-scan`.
 - **Target vision:** Full PostgreSQL + Strimzi KRaft runtime with FAPI 2.0 mTLS/DPoP end-to-end ingress and automated deployment gates.
 - **Gaps:** Live Keycloak JWKS endpoint and Kafka broker bootstrap properties supplied per target cluster overlay.
 
