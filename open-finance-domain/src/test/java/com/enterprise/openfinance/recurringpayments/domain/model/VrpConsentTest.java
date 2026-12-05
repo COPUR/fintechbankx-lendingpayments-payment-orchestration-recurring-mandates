@@ -64,6 +64,20 @@ class VrpConsentTest {
         assertThatThrownBy(revoked::authorise)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Revoked");
+
+        VrpConsent expired = new VrpConsent(
+                "CONS-VRP-EXP",
+                "TPP-001",
+                "PSU-001",
+                new BigDecimal("1000.00"),
+                "AED",
+                VrpConsentStatus.EXPIRED,
+                Instant.parse("2025-01-01T00:00:00Z"),
+                null
+        );
+        assertThatThrownBy(expired::authorise)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("expired");
     }
 
     @Test

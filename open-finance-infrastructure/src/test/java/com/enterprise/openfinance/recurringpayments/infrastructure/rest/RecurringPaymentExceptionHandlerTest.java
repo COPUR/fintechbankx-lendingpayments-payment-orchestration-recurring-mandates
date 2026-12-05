@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.core.MethodParameter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,5 +57,18 @@ class RecurringPaymentExceptionHandlerTest {
                 request
         );
         assertThat(optimistic.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        ResponseEntity<VrpErrorResponse> accessDenied = handler.handleForbidden(
+                new AccessDeniedException("missing scope"),
+                request
+        );
+        assertThat(accessDenied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<VrpErrorResponse> missingHeader = handler.handleBadRequest(
+                new MissingRequestHeaderException("DPoP", new MethodParameter(
+                        RecurringPaymentExceptionHandlerTest.class.getDeclaredMethods()[0], -1)),
+                request
+        );
+        assertThat(missingHeader.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 }

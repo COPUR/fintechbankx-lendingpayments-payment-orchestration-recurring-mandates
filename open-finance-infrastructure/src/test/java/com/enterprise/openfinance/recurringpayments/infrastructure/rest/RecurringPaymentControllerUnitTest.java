@@ -1,5 +1,6 @@
 package com.enterprise.openfinance.recurringpayments.infrastructure.rest;
 
+import com.enterprise.openfinance.recurringpayments.domain.exception.ForbiddenException;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpCollectionResult;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsent;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentStatus;
@@ -13,15 +14,20 @@ import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpC
 import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpConsentResponse;
 import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpPaymentRequest;
 import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpPaymentResponse;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +35,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Tag("unit")
 class RecurringPaymentControllerUnitTest {
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     void shouldCreateConsentAndSubmitPayment() {
@@ -199,6 +210,24 @@ class RecurringPaymentControllerUnitTest {
         assertThat(authResp.getBody().data().status()).isEqualTo("Authorised");
         assertThat(afterAuth.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(afterAuth.getBody().data().status()).isEqualTo("Authorised");
+    }
+
+    @Test
+    void shouldDeriveTppIdFromVerifiedJwtAndRejectSpoofedFinancialId() {
+        Jwt jwt = Jwt.withTokenValue("tok-jwt")
+                .header("alg", "RS256")
+                .subject("sub-tpp")
+                .claim("client_id", "TPP-VERIFIED")
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(300))
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
+
+        assertThat(RecurringPaymentController.resolveVerifiedTppId(null)).isEqualTo("TPP-VERIFIED");
+        assertThat(RecurringPaymentController.resolveVerifiedTppId("TPP-VERIFIED")).isEqualTo("TPP-VERIFIED");
+        assertThatThrownBy(() -> RecurringPaymentController.resolveVerifiedTppId("TPP-ATTACKER"))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("does not match verified JWT");
     }
 
     @Test

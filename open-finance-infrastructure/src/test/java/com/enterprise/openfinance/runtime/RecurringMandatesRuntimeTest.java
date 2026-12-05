@@ -20,6 +20,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
@@ -149,6 +152,47 @@ class RecurringMandatesRuntimeTest {
                 "com.enterprise.openfinance.recurringpayments",
                 "com.enterprise.openfinance.runtime"
         );
+    }
+
+    @Test
+    void validatesIssuerAudienceAndScopeExtraction() {
+        Instant now = Instant.now();
+        OAuth2TokenValidator<Jwt> validator =
+                RuntimeSecurityConfiguration.buildTokenValidator("https://issuer.example", "open-finance-vrp");
+        Jwt valid = Jwt.withTokenValue("tok-1")
+                .header("alg", "RS256")
+                .issuer("https://issuer.example")
+                .audience(List.of("open-finance-vrp"))
+                .subject("tpp-1")
+                .claim("scope", "payments:consents:write payments:execute")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(300))
+                .build();
+        assertThat(validator.validate(valid).hasErrors()).isFalse();
+
+        Jwt wrongAud = Jwt.withTokenValue("tok-2")
+                .header("alg", "RS256")
+                .issuer("https://issuer.example")
+                .audience(List.of("other-api"))
+                .subject("tpp-1")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(300))
+                .build();
+        assertThat(validator.validate(wrongAud).hasErrors()).isTrue();
+
+        Jwt wrongIss = Jwt.withTokenValue("tok-3")
+                .header("alg", "RS256")
+                .issuer("https://evil.example")
+                .audience(List.of("open-finance-vrp"))
+                .subject("tpp-1")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(300))
+                .build();
+        assertThat(validator.validate(wrongIss).hasErrors()).isTrue();
+
+        Collection<GrantedAuthority> scopes = RuntimeSecurityConfiguration.extractScopes(valid);
+        assertThat(scopes.stream().map(GrantedAuthority::getAuthority))
+                .containsExactlyInAnyOrder("SCOPE_payments:consents:write", "SCOPE_payments:execute");
     }
 
     private static MockHttpServletRequest vrpRequest(String authHeader, String dpopProof) {

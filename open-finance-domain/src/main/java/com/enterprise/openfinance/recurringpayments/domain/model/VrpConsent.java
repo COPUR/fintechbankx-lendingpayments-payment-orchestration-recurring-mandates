@@ -60,8 +60,8 @@ public record VrpConsent(
     }
 
     public VrpConsent authorise() {
-        if (isRevoked()) {
-            throw new IllegalStateException("Revoked consent cannot be authorised");
+        if (isRevoked() || status == VrpConsentStatus.EXPIRED) {
+            throw new IllegalStateException("Revoked or expired consent cannot be authorised");
         }
         return new VrpConsent(consentId, tppId, psuId, maxAmount, currency, VrpConsentStatus.AUTHORISED, expiresAt, revokedAt);
     }

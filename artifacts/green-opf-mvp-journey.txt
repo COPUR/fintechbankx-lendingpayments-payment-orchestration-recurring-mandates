@@ -1,5 +1,10 @@
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
+> Task :clean
+> Task :acceptance-tests:clean
+> Task :open-finance-application:clean
+> Task :open-finance-domain:clean
+> Task :open-finance-infrastructure:clean
 > Task :compileJava NO-SOURCE
 > Task :processResources NO-SOURCE
 > Task :classes UP-TO-DATE
@@ -11,19 +16,19 @@ Daemon will be stopped at the end of the build
 > Task :acceptance-tests:compileJava NO-SOURCE
 > Task :acceptance-tests:processResources NO-SOURCE
 > Task :acceptance-tests:classes UP-TO-DATE
-> Task :open-finance-domain:compileJava UP-TO-DATE
-> Task :open-finance-application:compileJava UP-TO-DATE
+> Task :open-finance-domain:compileJava
+> Task :open-finance-application:compileJava
 > Task :open-finance-infrastructure:compileJava
-> Task :acceptance-tests:compileTestJava UP-TO-DATE
-> Task :acceptance-tests:processTestResources UP-TO-DATE
-> Task :acceptance-tests:testClasses UP-TO-DATE
+> Task :acceptance-tests:compileTestJava
+> Task :acceptance-tests:processTestResources
+> Task :acceptance-tests:testClasses
 > Task :open-finance-application:processResources NO-SOURCE
-> Task :open-finance-application:classes UP-TO-DATE
-> Task :open-finance-application:jar UP-TO-DATE
+> Task :open-finance-application:classes
+> Task :open-finance-application:jar
 > Task :open-finance-domain:processResources NO-SOURCE
-> Task :open-finance-domain:classes UP-TO-DATE
-> Task :open-finance-domain:jar UP-TO-DATE
-> Task :open-finance-infrastructure:processResources UP-TO-DATE
+> Task :open-finance-domain:classes
+> Task :open-finance-domain:jar
+> Task :open-finance-infrastructure:processResources
 > Task :open-finance-infrastructure:classes
 > Task :open-finance-infrastructure:jar
 OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
@@ -148,54 +153,61 @@ AlTareqConformanceHarnessTest > validatesSeededComposeJwksWireMockMappingExists(
 
 AlTareqConformanceHarnessTest > loadsAlTareqProfileAndWritesStructuredReportWithExecutionMode(Path) PASSED
 
-{"ts":"2026-12-05 23:44:44,695","level":"INFO","logger":"o.s.b.w.e.t.GracefulShutdown","traceparent":"","msg":"Commencing graceful shutdown. Waiting for active requests to complete"}
-{"ts":"2026-12-05 23:44:44,698","level":"INFO","logger":"o.s.b.w.e.t.GracefulShutdown","traceparent":"","msg":"Graceful shutdown complete"}
-{"ts":"2026-12-05 23:44:44,704","level":"INFO","logger":"o.a.k.c.p.KafkaProducer","traceparent":"","msg":"[Producer clientId=recurring-mandates-service-producer-1] Closing the Kafka producer with timeoutMillis = 30000 ms."}
-{"ts":"2026-12-05 23:44:44,706","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Metrics scheduler closed"}
-{"ts":"2026-12-05 23:44:44,706","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Closing reporter org.apache.kafka.common.metrics.JmxReporter"}
-{"ts":"2026-12-05 23:44:44,706","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Closing reporter org.apache.kafka.common.telemetry.internals.ClientTelemetryReporter"}
-{"ts":"2026-12-05 23:44:44,706","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Metrics reporters closed"}
-{"ts":"2026-12-05 23:44:44,706","level":"INFO","logger":"o.a.k.c.u.AppInfoParser","traceparent":"","msg":"App info kafka.producer for recurring-mandates-service-producer-1 unregistered"}
-{"ts":"2026-12-05 23:44:44,722","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
-{"ts":"2026-12-05 23:44:44,723","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown initiated..."}
-{"ts":"2026-12-05 23:44:44,725","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown completed."}
+{"ts":"2026-12-06 03:24:31,167","level":"INFO","logger":"o.s.b.w.e.t.GracefulShutdown","traceparent":"","msg":"Commencing graceful shutdown. Waiting for active requests to complete"}
+{"ts":"2026-12-06 03:24:31,169","level":"INFO","logger":"o.s.b.w.e.t.GracefulShutdown","traceparent":"","msg":"Graceful shutdown complete"}
+{"ts":"2026-12-06 03:24:31,175","level":"INFO","logger":"o.a.k.c.p.KafkaProducer","traceparent":"","msg":"[Producer clientId=recurring-mandates-service-producer-1] Closing the Kafka producer with timeoutMillis = 30000 ms."}
+{"ts":"2026-12-06 03:24:31,176","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Metrics scheduler closed"}
+{"ts":"2026-12-06 03:24:31,176","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Closing reporter org.apache.kafka.common.metrics.JmxReporter"}
+{"ts":"2026-12-06 03:24:31,176","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Closing reporter org.apache.kafka.common.telemetry.internals.ClientTelemetryReporter"}
+{"ts":"2026-12-06 03:24:31,176","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Metrics reporters closed"}
+{"ts":"2026-12-06 03:24:31,177","level":"INFO","logger":"o.a.k.c.u.AppInfoParser","traceparent":"","msg":"App info kafka.producer for recurring-mandates-service-producer-1 unregistered"}
+{"ts":"2026-12-06 03:24:31,192","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
+{"ts":"2026-12-06 03:24:31,193","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown initiated..."}
+{"ts":"2026-12-06 03:24:31,195","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown completed."}
 
 > Task :acceptance-tests:check
-> Task :open-finance-application:compileTestJava UP-TO-DATE
+> Task :open-finance-application:compileTestJava
 > Task :open-finance-application:processTestResources NO-SOURCE
-> Task :open-finance-application:testClasses UP-TO-DATE
-> Task :open-finance-application:test UP-TO-DATE
-> Task :open-finance-application:jacocoTestReport UP-TO-DATE
-> Task :open-finance-application:jacocoTestCoverageVerification UP-TO-DATE
-> Task :open-finance-application:check UP-TO-DATE
-> Task :open-finance-domain:compileTestJava UP-TO-DATE
+> Task :open-finance-application:testClasses
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :open-finance-application:test
+> Task :open-finance-domain:compileTestJava
 > Task :open-finance-domain:processTestResources NO-SOURCE
-> Task :open-finance-domain:testClasses UP-TO-DATE
-> Task :open-finance-domain:test UP-TO-DATE
-> Task :open-finance-domain:jacocoTestReport UP-TO-DATE
-> Task :open-finance-domain:jacocoTestCoverageVerification UP-TO-DATE
-> Task :open-finance-domain:check UP-TO-DATE
+> Task :open-finance-domain:testClasses
+> Task :open-finance-application:jacocoTestReport
+> Task :open-finance-domain:test
+> Task :open-finance-application:jacocoTestCoverageVerification
+> Task :open-finance-domain:jacocoTestReport
+
 > Task :open-finance-infrastructure:compileTestJava
+Note: <repo>/open-finance-infrastructure/src/test/java/com/enterprise/openfinance/recurringpayments/infrastructure/persistence/VrpPostgresRedisOutboxIT.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: <repo>/open-finance-infrastructure/src/test/java/com/enterprise/openfinance/recurringpayments/infrastructure/rest/RecurringPaymentControllerUnitTest.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :open-finance-application:check
 > Task :open-finance-infrastructure:processTestResources NO-SOURCE
 > Task :open-finance-infrastructure:testClasses
+> Task :open-finance-domain:jacocoTestCoverageVerification
 OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+{"ts":"2026-12-06 03:24:57,925","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
+{"ts":"2026-12-06 03:24:57,933","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown initiated..."}
+{"ts":"2026-12-06 03:24:57,935","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown completed."}
+{"ts":"2026-12-06 03:24:57,946","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
+{"ts":"2026-12-06 03:24:57,952","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-2 - Shutdown initiated..."}
+{"ts":"2026-12-06 03:24:57,955","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-2 - Shutdown completed."}
+{"ts":"2026-12-06 03:24:57,956","level":"WARN","logger":"i.l.c.p.ConnectionWatchdog","traceparent":"","msg":"Cannot reconnect to [localhost/<unresolved>:50970]: java.util.concurrent.CancellationException"}
+{"ts":"2026-12-06 03:24:57,980","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
+{"ts":"2026-12-06 03:24:57,981","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-3 - Shutdown initiated..."}
+{"ts":"2026-12-06 03:24:57,983","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-3 - Shutdown completed."}
 > Task :open-finance-infrastructure:test
-
-{"ts":"2026-12-05 23:45:18,078","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
-{"ts":"2026-12-05 23:45:18,086","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown initiated..."}
-{"ts":"2026-12-05 23:45:18,089","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown completed."}
-{"ts":"2026-12-05 23:45:18,095","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
-{"ts":"2026-12-05 23:45:18,099","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-2 - Shutdown initiated..."}
-{"ts":"2026-12-05 23:45:18,101","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-2 - Shutdown completed."}
-{"ts":"2026-12-05 23:45:18,102","level":"WARN","logger":"i.l.c.p.ConnectionWatchdog","traceparent":"","msg":"Cannot reconnect to [localhost/<unresolved>:49576]: java.util.concurrent.CancellationException"}
-{"ts":"2026-12-05 23:45:18,112","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
-{"ts":"2026-12-05 23:45:18,112","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-3 - Shutdown initiated..."}
-{"ts":"2026-12-05 23:45:18,114","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-3 - Shutdown completed."}
-
+> Task :open-finance-domain:check
 > Task :open-finance-infrastructure:jacocoTestReport
 > Task :open-finance-infrastructure:jacocoTestCoverageVerification
 > Task :open-finance-infrastructure:check
 
-BUILD SUCCESSFUL in 1m 37s
-22 actionable tasks: 7 executed, 15 up-to-date
+[Incubating] Problems report is available at: file://<repo>/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 1m 6s
+27 actionable tasks: 27 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

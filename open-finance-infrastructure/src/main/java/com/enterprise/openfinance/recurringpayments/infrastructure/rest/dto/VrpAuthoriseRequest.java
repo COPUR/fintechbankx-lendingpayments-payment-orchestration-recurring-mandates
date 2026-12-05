@@ -1,14 +1,17 @@
 package com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public record VrpAuthoriseRequest(
-        @JsonProperty("Data") Data data
+        @NotNull @Valid @JsonProperty("Data") Data data
 ) {
 
     public record Data(
-            @JsonProperty("PsuId") String psuId,
-            @JsonProperty("ScaAuthReference") String scaAuthReference
+            @NotBlank @JsonProperty("PsuId") String psuId,
+            @NotBlank @JsonProperty("ScaAuthReference") String scaAuthReference
     ) {
     }
 }

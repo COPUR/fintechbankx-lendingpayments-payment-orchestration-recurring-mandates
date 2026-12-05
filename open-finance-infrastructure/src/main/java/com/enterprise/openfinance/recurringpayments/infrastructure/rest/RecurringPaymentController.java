@@ -4,6 +4,7 @@ import com.enterprise.openfinance.recurringpayments.domain.command.AuthoriseVrpC
 import com.enterprise.openfinance.recurringpayments.domain.command.CreateVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.RevokeVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaymentCommand;
+import com.enterprise.openfinance.recurringpayments.domain.exception.ForbiddenException;
 import com.enterprise.openfinance.recurringpayments.domain.port.in.RecurringPaymentUseCase;
 import com.enterprise.openfinance.recurringpayments.domain.query.GetVrpConsentQuery;
 import com.enterprise.openfinance.recurringpayments.domain.query.GetVrpPaymentQuery;
@@ -12,10 +13,16 @@ import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpC
 import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpConsentResponse;
 import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpPaymentRequest;
 import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpPaymentResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,15 +59,19 @@ public class RecurringPaymentController {
     }
 
     @PostMapping("/payment-consents")
+    @PreAuthorize("hasAuthority('SCOPE_payments:consents:write')")
     public ResponseEntity<VrpConsentResponse> createConsent(
             @RequestHeader("Authorization") @NotBlank String authorization,
             @RequestHeader("DPoP") @NotBlank String dpop,
             @RequestHeader("X-FAPI-Interaction-ID") @NotBlank String interactionId,
             @RequestHeader(value = "x-fapi-financial-id", required = false) String financialId,
-            @RequestBody VrpConsentRequest request
+            @Valid @RequestBody VrpConsentRequest request
     ) {
         validateSecurityHeaders(authorization, dpop, interactionId);
-        String tppId = resolveTppId(financialId);
+        if (request == null || request.data() == null || request.data().limit() == null) {
+            throw new IllegalArgumentException("Consent Data and Limit are required");
+        }
+        String tppId = resolveVerifiedTppId(financialId);
 
         var command = new CreateVrpConsentCommand(
                 tppId,
@@ -80,19 +91,20 @@ public class RecurringPaymentController {
     }
 
     @PostMapping("/payment-consents/{consentId}/authorise")
+    @PreAuthorize("hasAuthority('SCOPE_payments:consents:write')")
     public ResponseEntity<VrpConsentResponse> authoriseConsent(
             @RequestHeader("Authorization") @NotBlank String authorization,
             @RequestHeader("DPoP") @NotBlank String dpop,
             @RequestHeader("X-FAPI-Interaction-ID") @NotBlank String interactionId,
             @RequestHeader(value = "x-fapi-financial-id", required = false) String financialId,
             @PathVariable @NotBlank String consentId,
-            @RequestBody VrpAuthoriseRequest request
+            @Valid @RequestBody VrpAuthoriseRequest request
     ) {
         validateSecurityHeaders(authorization, dpop, interactionId);
         if (request == null || request.data() == null) {
             throw new IllegalArgumentException("Authorisation Data payload is required");
         }
-        String tppId = resolveTppId(financialId);
+        String tppId = resolveVerifiedTppId(financialId);
         var consent = useCase.authoriseConsent(new AuthoriseVrpConsentCommand(
                 consentId,
                 tppId,
@@ -109,6 +121,7 @@ public class RecurringPaymentController {
     }
 
     @GetMapping("/payment-consents/{consentId}")
+    @PreAuthorize("hasAuthority('SCOPE_payments:read') or hasAuthority('SCOPE_payments:consents:read') or hasAuthority('SCOPE_payments:consents:write')")
     public ResponseEntity<VrpConsentResponse> getConsent(
             @RequestHeader("Authorization") @NotBlank String authorization,
             @RequestHeader("DPoP") @NotBlank String dpop,
@@ -118,7 +131,7 @@ public class RecurringPaymentController {
             @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch
     ) {
         validateSecurityHeaders(authorization, dpop, interactionId);
-        String tppId = resolveTppId(financialId);
+        String tppId = resolveVerifiedTppId(financialId);
 
         String requestKey = consentRequestKey(consentId, tppId);
         String cachedEtag = consentEtagCache.get(requestKey);
@@ -153,6 +166,7 @@ public class RecurringPaymentController {
     }
 
     @DeleteMapping("/payment-consents/{consentId}")
+    @PreAuthorize("hasAuthority('SCOPE_payments:consents:write')")
     public ResponseEntity<Void> revokeConsent(
             @RequestHeader("Authorization") @NotBlank String authorization,
             @RequestHeader("DPoP") @NotBlank String dpop,
@@ -162,7 +176,7 @@ public class RecurringPaymentController {
             @RequestParam("reason") String reason
     ) {
         validateSecurityHeaders(authorization, dpop, interactionId);
-        String tppId = resolveTppId(financialId);
+        String tppId = resolveVerifiedTppId(financialId);
 
         useCase.revokeConsent(new RevokeVrpConsentCommand(consentId, tppId, interactionId, reason));
         consentEtagCache.remove(consentRequestKey(consentId, tppId));
@@ -174,16 +188,20 @@ public class RecurringPaymentController {
     }
 
     @PostMapping("/payments")
+    @PreAuthorize("hasAuthority('SCOPE_payments:execute')")
     public ResponseEntity<VrpPaymentResponse> submitPayment(
             @RequestHeader("Authorization") @NotBlank String authorization,
             @RequestHeader("DPoP") @NotBlank String dpop,
             @RequestHeader("X-FAPI-Interaction-ID") @NotBlank String interactionId,
             @RequestHeader(value = "x-fapi-financial-id", required = false) String financialId,
             @RequestHeader("x-idempotency-key") @NotBlank String idempotencyKey,
-            @RequestBody VrpPaymentRequest request
+            @Valid @RequestBody VrpPaymentRequest request
     ) {
         validateSecurityHeaders(authorization, dpop, interactionId);
-        String tppId = resolveTppId(financialId);
+        if (request == null || request.data() == null || request.data().instructedAmount() == null) {
+            throw new IllegalArgumentException("Payment Data and InstructedAmount are required");
+        }
+        String tppId = resolveVerifiedTppId(financialId);
 
         var command = new SubmitVrpPaymentCommand(
                 tppId,
@@ -210,6 +228,7 @@ public class RecurringPaymentController {
     }
 
     @GetMapping("/payments/{paymentId}")
+    @PreAuthorize("hasAuthority('SCOPE_payments:read')")
     public ResponseEntity<VrpPaymentResponse> getPayment(
             @RequestHeader("Authorization") @NotBlank String authorization,
             @RequestHeader("DPoP") @NotBlank String dpop,
@@ -219,7 +238,7 @@ public class RecurringPaymentController {
             @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch
     ) {
         validateSecurityHeaders(authorization, dpop, interactionId);
-        String tppId = resolveTppId(financialId);
+        String tppId = resolveVerifiedTppId(financialId);
 
         String requestKey = paymentRequestKey(paymentId, tppId);
         String cachedEtag = paymentEtagCache.get(requestKey);
@@ -253,7 +272,26 @@ public class RecurringPaymentController {
                 .body(response.orElseThrow());
     }
 
-    private static String resolveTppId(String financialId) {
+    static String resolveVerifiedTppId(String financialId) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken jwtAuth) {
+            Jwt jwt = jwtAuth.getToken();
+            String verifiedTppId = jwt.getClaimAsString("client_id");
+            if (verifiedTppId == null || verifiedTppId.isBlank()) {
+                verifiedTppId = jwt.getClaimAsString("tpp_id");
+            }
+            if (verifiedTppId == null || verifiedTppId.isBlank()) {
+                verifiedTppId = jwt.getSubject();
+            }
+            if (verifiedTppId == null || verifiedTppId.isBlank()) {
+                throw new ForbiddenException("Verified JWT missing participant identity claim");
+            }
+            String trimmedVerified = verifiedTppId.trim();
+            if (financialId != null && !financialId.isBlank() && !trimmedVerified.equals(financialId.trim())) {
+                throw new ForbiddenException("Participant identity header does not match verified JWT");
+            }
+            return trimmedVerified;
+        }
         if (financialId == null || financialId.isBlank()) {
             return "UNKNOWN_TPP";
         }
