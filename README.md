@@ -124,6 +124,12 @@ Bu repository, FinTechBankX DDD/EDA dönüşümünde **svc-pay-recurring-mandate
 - Secret üretim/rotasyon olayları merkezi log/SIEM'e taşınır.
 - CI pipeline, anonimlik ve local-path sızıntısı kontrollerini bloklayıcı olarak çalıştırır.
 
+## Acceptance Suite & MVP Regression Gate (OPF-39)
+
+- **Module:** [`acceptance-tests/build.gradle`](acceptance-tests/build.gradle) — Cucumber-JVM 7 (`7.20.1`) + JUnit 5 Platform Suite (`@Suite`) backed by Testcontainers (PostgreSQL 17, Apache Kafka KRaft 4.3, Redis 8.6, WireMock 2.32).
+- **Features & Gates:** Verbatim OPF Gherkin specs in [`acceptance-tests/src/test/resources/features/opf/`](acceptance-tests/src/test/resources/features/opf), lint config [`.gherkin-lintrc`](.gherkin-lintrc), gates [`gates.json`](gates.json), and shippability scorer [`tools/score.py`](tools/score.py).
+- **CI Regression Workflow:** [`.github/workflows/regression.yml`](.github/workflows/regression.yml) runs `@mvp and @smoke and @opf` on pull requests and the full `@mvp` suite nightly at `02:00 Asia/Dubai` (`22:00 UTC`), emitting Cucumber JSON/JUnit XML, PR scorecard comments, and `reports/score.json` for `PLT-36`.
+
 ## Katkı
 - Katkı süreci için `CONTRIBUTING.md` ve squad runbook'ları izlenmelidir.
 - PR'larda mimari kararlar ADR veya backlog referansı ile ilişkilendirilmelidir.
