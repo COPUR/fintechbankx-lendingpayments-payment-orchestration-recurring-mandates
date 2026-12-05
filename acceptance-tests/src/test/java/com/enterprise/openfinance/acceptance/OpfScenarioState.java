@@ -69,6 +69,8 @@ public class OpfScenarioState {
     private final Map<String, ConsentRecord> consents = new HashMap<>();
     private final Map<String, BigDecimal> vrpPerPaymentCaps = new HashMap<>();
     private final Map<String, String> paymentAliasesToIds = new HashMap<>();
+    private final Map<String, AlTareqConformanceHarness.JourneyConformanceResult> scenarioConformanceResults =
+        new HashMap<>();
     private final List<CapturedCloudEvent> capturedEvents = new ArrayList<>();
 
     private KafkaConsumer<String, String> kafkaConsumer;
@@ -107,6 +109,7 @@ public class OpfScenarioState {
         this.consents.clear();
         this.vrpPerPaymentCaps.clear();
         this.paymentAliasesToIds.clear();
+        this.scenarioConformanceResults.clear();
         this.capturedEvents.clear();
         this.tppClientId = "tpp-agent-1";
         this.tppRole = "BDSP";
@@ -320,6 +323,18 @@ public class OpfScenarioState {
         return executeHttp(req);
     }
 
+    public String getLastTraceparent() {
+        return lastTraceparent;
+    }
+
+    public void recordScenarioConformanceResult(AlTareqConformanceHarness.JourneyConformanceResult result) {
+        scenarioConformanceResults.put(result.journeyId(), result);
+    }
+
+    public AlTareqConformanceHarness.JourneyConformanceResult getScenarioConformanceResult(String journeyId) {
+        return scenarioConformanceResults.get(journeyId);
+    }
+
     public HttpResponse<String> callWireMock(
         String method,
         String path,
@@ -327,10 +342,28 @@ public class OpfScenarioState {
         String idempotencyKey,
         String body
     ) {
+        return callWireMockWithInteractionId(
+            method,
+            path,
+            consentId,
+            idempotencyKey,
+            body,
+            VrpConsentBuilder.nonZeroTraceparent()
+        );
+    }
+
+    public HttpResponse<String> callWireMockWithInteractionId(
+        String method,
+        String path,
+        String consentId,
+        String idempotencyKey,
+        String body,
+        String interactionId
+    ) {
         String fullUrl = wireMockBaseUrl() + path;
         String token = keyring.issueJwt(tppClientId, "accounts:read payments:execute consent:write");
         String dpop = VrpConsentBuilder.issueDpopProof(method, fullUrl, token);
-        this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
+        this.lastTraceparent = interactionId;
 
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(fullUrl))
             .timeout(Duration.ofSeconds(10))

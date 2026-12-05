@@ -55,43 +55,73 @@ public class AlTareqConformanceSteps {
 
     @Then("the Al Tareq conformance check for {string} passes with FAPI headers and CloudEvents")
     public void conformanceCheckPasses(String journeyId) {
-        AlTareqConformanceHarness.JourneyConformanceResult result = harness.getResult(journeyId);
-        assertNotNull(result, "Missing Al Tareq conformance result for " + journeyId);
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult(journeyId);
+        assertNotNull(result, "Missing scenario-scoped Al Tareq conformance result for " + journeyId);
         assertEquals("PASSED", result.status(), "Journey conformance failed: " + result);
         assertTrue(result.cloudEventsVerified() > 0, "Expected verified CloudEvents for " + journeyId);
     }
 
     @Then("revocation of consent {string} blocks subsequent account access with {int}")
-    public void revocationBlocksAccess(String ignoredConsentAlias, int expectedStatus) {
-        AlTareqConformanceHarness.JourneyConformanceResult result = harness.getResult("OF-J1");
+    public void revocationBlocksAccess(String consentAlias, int expectedStatus) {
+        OpfScenarioState.ConsentRecord consent = state.consents().get(consentAlias);
+        assertNotNull(consent, "Consent must be tracked in scenario state: " + consentAlias);
+        assertEquals("Revoked", consent.status());
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult("OF-J1");
         assertNotNull(result);
         assertEquals(expectedStatus, result.lastVerificationStatus());
     }
 
+    @Then("the OF-J2 cap-breach check for {string} was refused with {int}")
+    public void capBreachWasRefused(String consentAlias, int expectedStatus) {
+        OpfScenarioState.ConsentRecord consent = state.consents().get(consentAlias);
+        assertNotNull(consent, "VRP consent must be tracked in scenario state: " + consentAlias);
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult("OF-J2");
+        assertNotNull(result);
+        assertEquals(AlTareqConformanceHarness.ExecutionMode.LIVE_SUT, result.executionMode());
+        assertEquals(expectedStatus, result.negativeCheckStatus());
+    }
+
     @Then("subsequent VRP payment after revocation of {string} is refused")
-    public void subsequentVrpPaymentRefused(String ignoredConsentAlias) {
-        AlTareqConformanceHarness.JourneyConformanceResult result = harness.getResult("OF-J2");
+    public void subsequentVrpPaymentRefused(String consentAlias) {
+        OpfScenarioState.ConsentRecord consent = state.consents().get(consentAlias);
+        assertNotNull(consent, "VRP consent must be tracked in scenario state: " + consentAlias);
+        assertEquals("Revoked", consent.status());
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult("OF-J2");
         assertNotNull(result);
         assertEquals(403, result.lastVerificationStatus());
     }
 
     @Then("the payee verification result conforms to {string}")
     public void payeeVerificationResultConforms(String expectedMatch) {
-        AlTareqConformanceHarness.JourneyConformanceResult result = harness.getResult("OF-J3");
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult("OF-J3");
         assertNotNull(result);
         assertEquals(expectedMatch, result.outcomeDetail());
     }
 
+    @Then("mismatched payee verification refuses unverified batch execution with {int}")
+    public void mismatchedPayeeRefusesBatch(int expectedStatus) {
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult("OF-J3");
+        assertNotNull(result);
+        assertEquals(expectedStatus, result.negativeCheckStatus());
+    }
+
     @Then("the issued insurance policy status conforms to {string}")
     public void issuedInsurancePolicyConforms(String expectedStatus) {
-        AlTareqConformanceHarness.JourneyConformanceResult result = harness.getResult("OF-J4");
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult("OF-J4");
         assertNotNull(result);
         assertEquals(expectedStatus, result.outcomeDetail());
     }
 
+    @Then("unapproved above-threshold FX remittance is refused with {int}")
+    public void unapprovedFxRemittanceRefused(int expectedStatus) {
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult("OF-J5");
+        assertNotNull(result);
+        assertEquals(expectedStatus, result.negativeCheckStatus());
+    }
+
     @Then("the FX remittance settlement status conforms to {string}")
     public void fxRemittanceSettlementConforms(String expectedStatus) {
-        AlTareqConformanceHarness.JourneyConformanceResult result = harness.getResult("OF-J5");
+        AlTareqConformanceHarness.JourneyConformanceResult result = state.getScenarioConformanceResult("OF-J5");
         assertNotNull(result);
         assertEquals(expectedStatus, result.outcomeDetail());
     }

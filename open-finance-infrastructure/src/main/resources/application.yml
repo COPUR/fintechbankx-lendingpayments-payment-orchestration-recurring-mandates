@@ -14,9 +14,14 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  kafka:
+    producer:
+      properties:
+        max.block.ms: 5000
 
 openfinance:
   public-base-url: ${PUBLIC_BASE_URL:}
+  trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
   recurringpayments:
     storage-mode: ${OPENFINANCE_STORAGE_MODE:postgres-redis}
 

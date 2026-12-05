@@ -3,6 +3,7 @@ package com.enterprise.openfinance.recurringpayments.application;
 import com.enterprise.openfinance.recurringpayments.application.VrpEventPayloads.ConsentLifecyclePayload;
 import com.enterprise.openfinance.recurringpayments.application.VrpEventPayloads.MandatePayload;
 import com.enterprise.openfinance.recurringpayments.application.VrpEventPayloads.PaymentAcceptedPayload;
+import com.enterprise.openfinance.recurringpayments.domain.command.AuthoriseVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.CreateVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.RevokeVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaymentCommand;
@@ -96,13 +97,16 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
     @Override
     @Transactional
     public VrpConsent createConsent(CreateVrpConsentCommand command) {
+        VrpConsentStatus initialStatus = command.requireSca()
+                ? VrpConsentStatus.AWAITING_AUTHORISATION
+                : VrpConsentStatus.AUTHORISED;
         VrpConsent consent = new VrpConsent(
                 "CONS-VRP-" + UUID.randomUUID(),
                 command.tppId(),
                 command.psuId(),
                 command.maxAmount(),
                 command.currency(),
-                VrpConsentStatus.AUTHORISED,
+                initialStatus,
                 command.expiresAt(),
                 null
         );
@@ -110,10 +114,42 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
         VrpConsent saved = consentPort.save(consent);
         Instant now = Instant.now(clock);
         String traceparent = normalizeOrGenerateTraceparent(command.interactionId());
-        enqueueConsentLifecycle("VRP_CONSENT_AUTHORISED", saved, null, traceparent, now);
-        enqueueMandateLifecycle("VRP_MANDATE_ACTIVE", saved, traceparent, now);
+        if (command.requireSca()) {
+            enqueueConsentLifecycle("VRP_CONSENT_AWAITING_AUTHORISATION", saved, null, traceparent, now);
+        } else {
+            enqueueConsentLifecycle("VRP_CONSENT_AUTHORISED", saved, null, traceparent, now);
+            enqueueMandateLifecycle("VRP_MANDATE_ACTIVE", saved, traceparent, now);
+        }
         cachePort.putConsent(consentCacheKey(saved.consentId(), saved.tppId()), saved, now.plus(settings.cacheTtl()));
         return saved;
+    }
+
+    @Override
+    @Transactional
+    public VrpConsent authoriseConsent(AuthoriseVrpConsentCommand command) {
+        VrpConsent consent = consentPort.findById(command.consentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Consent not found"));
+        ensureTppAccess(consent, command.tppId());
+        if (!consent.psuId().equals(command.psuId())) {
+            throw new ForbiddenException("Consent PSU mismatch");
+        }
+        Instant now = Instant.now(clock);
+        if (consent.isRevoked()) {
+            throw new ForbiddenException("Consent Revoked");
+        }
+        if (!consent.expiresAt().isAfter(now)) {
+            throw new ForbiddenException("Consent expired");
+        }
+        if (!consent.isAwaitingAuthorisation()) {
+            return consent;
+        }
+
+        VrpConsent authorised = consentPort.save(consent.authorise());
+        String traceparent = normalizeOrGenerateTraceparent(command.interactionId());
+        enqueueConsentLifecycle("VRP_CONSENT_AUTHORISED", authorised, command.scaAuthReference(), traceparent, now);
+        enqueueMandateLifecycle("VRP_MANDATE_ACTIVE", authorised, traceparent, now);
+        cachePort.putConsent(consentCacheKey(authorised.consentId(), authorised.tppId()), authorised, now.plus(settings.cacheTtl()));
+        return authorised;
     }
 
     @Override
@@ -289,6 +325,9 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
     private static void ensureConsentActive(VrpConsent consent, Instant now) {
         if (consent.isRevoked()) {
             throw new ForbiddenException("Consent Revoked");
+        }
+        if (consent.isAwaitingAuthorisation()) {
+            throw new ForbiddenException("Consent awaiting customer SCA authorisation");
         }
         if (!consent.isActive(now)) {
             throw new ForbiddenException("Consent expired");

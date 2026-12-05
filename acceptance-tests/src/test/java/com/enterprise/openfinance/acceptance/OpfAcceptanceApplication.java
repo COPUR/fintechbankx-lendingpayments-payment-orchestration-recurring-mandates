@@ -12,6 +12,7 @@ import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.Bean;
@@ -103,6 +104,7 @@ public class OpfAcceptanceApplication {
                     .subject(subject)
                     .claim("scope", scope)
                     .claim("roles", List.of("ROLE_PARTICIPANT"))
+                    .claim("cnf", Map.of("jkt", VrpConsentBuilder.dpopJwkThumbprint()))
                     .issueTime(Date.from(now))
                     .notBeforeTime(Date.from(now.minusSeconds(5)))
                     .expirationTime(Date.from(now.plusSeconds(600)))

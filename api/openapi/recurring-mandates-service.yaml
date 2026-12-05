@@ -74,6 +74,37 @@ paths:
           description: Consent revoked
         '404':
           description: Consent not found
+  /payment-consents/{consentId}/authorise:
+    post:
+      summary: Authorise recurring mandate consent via customer SCA
+      operationId: authoriseRecurringConsent
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - name: consentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthoriseConsentRequest'
+      responses:
+        '200':
+          description: Consent authorised
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentResponse'
+        '403':
+          description: Consent revoked or expired
+        '404':
+          description: Consent not found
   /payments:
     post:
       summary: Execute recurring payment under mandate
@@ -167,6 +198,20 @@ components:
             ExpirationDateTime:
               type: string
               format: date-time
+            RequireSca:
+              type: boolean
+    AuthoriseConsentRequest:
+      type: object
+      required: [Data]
+      properties:
+        Data:
+          type: object
+          required: [PsuId, ScaAuthReference]
+          properties:
+            PsuId:
+              type: string
+            ScaAuthReference:
+              type: string
     ExecutePaymentRequest:
       type: object
       required: [Data]

@@ -158,7 +158,7 @@ FAILURE: Build failed with an exception.
 
 * What went wrong:
 Execution failed for task ':acceptance-tests:test'.
-> There were failing tests. See the report at: file:///Users/alicopur/grok-handover/worktrees/opf-37/acceptance-tests/build/reports/tests/test/index.html
+> There were failing tests. See the report at: file://<repo>/acceptance-tests/build/reports/tests/test/index.html
 
 * Try:
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).

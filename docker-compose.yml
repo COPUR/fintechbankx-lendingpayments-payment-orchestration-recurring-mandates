@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     mem_limit: 512m
+    cpus: "0.5"
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-recurring_mandates}
@@ -18,6 +19,7 @@ services:
   redis:
     image: redis:8.6.3-alpine@sha256:d146f83b1e0f02fc27c26a50cee39338c736674c5959db84363e6ae3cd9e02d2
     mem_limit: 256m
+    cpus: "0.25"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -26,33 +28,79 @@ services:
       retries: 10
 
   kafka:
-    image: apache/kafka:4.3.1@sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837
-    mem_limit: 768m
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.7@sha256:f3049dcb004ce1ccc0a8b3dc3c7d6ca1f32cb4d6d1da98a47874457dd8cb9907
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 384M
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - internal://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - internal://kafka:9092
+    mem_limit: 512m
+    cpus: "0.75"
     restart: unless-stopped
-    environment:
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server 127.0.0.1:9092 --list >/dev/null 2>&1"]
-      interval: 15s
-      timeout: 10s
-      retries: 10
+      test: ["CMD-SHELL", "rpk cluster health --api-urls=localhost:9644 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  kafka-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.7@sha256:f3049dcb004ce1ccc0a8b3dc3c7d6ca1f32cb4d6d1da98a47874457dd8cb9907
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    mem_limit: 192m
+    cpus: "0.25"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for t in evt.of.consent.v1 evt.pay.mandate.v1 evt.pay.payment.v1 evt.pay.payment.failed.v1 openfinance.command.payment-execution.v1; do
+          rpk topic create "$$t" --brokers=kafka:9092 --partitions=1 --replicas=1 || true
+        done
 
   al-tareq-harness:
     image: wiremock/wiremock:2.32.0-alpine@sha256:c616eeb5af8b0d8de2eaab3e02295dd05a7bec657fc1adbf481b8646cf5f19de
     mem_limit: 256m
+    cpus: "0.25"
     restart: unless-stopped
+    command: ["--root-dir", "/var/wiremock"]
+    volumes:
+      - ./docker/al-tareq-harness/mappings:/var/wiremock/mappings:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/__admin/mappings >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  oidc-issuer:
+    build:
+      context: ./deploy/local-oidc-issuer
+      dockerfile: Dockerfile
+    mem_limit: 192m
+    cpus: "0.5"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OIDC_HOST_PORT:-18401}:${OIDC_PORT:-8090}"
+    environment:
+      OIDC_PORT: ${OIDC_PORT:-8090}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-http://oidc-issuer:8090}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-open-finance-vrp}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-tpp-local-client}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-change-me-local-only}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${OIDC_PORT:-8090}/health | grep -q '\"UP\"'"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -62,20 +110,23 @@ services:
       context: .
       dockerfile: Dockerfile
     mem_limit: 768m
+    cpus: "1.0"
     restart: unless-stopped
     ports:
-      - "${HOST_PORT:-18400}:${PORT:-8080}"
+      - "127.0.0.1:${HOST_PORT:-18400}:${PORT:-8080}"
     environment:
       PORT: ${PORT:-8080}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:${HOST_PORT:-18400}}
+      TRUST_FORWARDED_HEADERS: ${TRUST_FORWARDED_HEADERS:-false}
       OPENFINANCE_STORAGE_MODE: ${OPENFINANCE_STORAGE_MODE:-postgres-redis}
+      OPENFINANCE_OUTBOX_RELAY_ENABLED: ${OPENFINANCE_OUTBOX_RELAY_ENABLED:-true}
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/recurring_mandates}
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-opf_app}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-change-me-local-only}
       SPRING_DATA_REDIS_HOST: ${SPRING_DATA_REDIS_HOST:-redis}
       SPRING_DATA_REDIS_PORT: ${SPRING_DATA_REDIS_PORT:-6379}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:-http://al-tareq-harness:8080/.well-known/jwks.json}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:-http://oidc-issuer:8090/.well-known/jwks.json}
       AL_TAREQ_CONFORMANCE_PROFILE: ${AL_TAREQ_CONFORMANCE_PROFILE:-v2.1}
       AL_TAREQ_CONFORMANCE_MODE: ${AL_TAREQ_CONFORMANCE_MODE:-dry-run}
       AL_TAREQ_BASE_URL: ${AL_TAREQ_BASE_URL:-http://al-tareq-harness:8080}
@@ -84,20 +135,24 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
       al-tareq-harness:
+        condition: service_healthy
+      oidc-issuer:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${PORT:-8080}/actuator/health | grep -q '\"UP\"'"]
       interval: 15s
       timeout: 5s
+      start_period: 30s
       retries: 10
 
   conformance-admin:
     image: eclipse-temurin:21.0.13.1_2-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
     profiles: ["admin"]
     mem_limit: 256m
+    cpus: "0.25"
     depends_on:
       app:
         condition: service_healthy
@@ -112,11 +167,6 @@ services:
       - |
         wget -qO- "$${APP_INTERNAL_URL}/actuator/health" | grep -q '"UP"' &&
         wget -qO- "$${AL_TAREQ_BASE_URL}/__admin/mappings" >/dev/null
-    healthcheck:
-      test: ["CMD", "java", "-version"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
 
 volumes:
   pgdata:

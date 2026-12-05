@@ -1,5 +1,6 @@
 package com.enterprise.openfinance.recurringpayments.application;
 
+import com.enterprise.openfinance.recurringpayments.domain.command.AuthoriseVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.CreateVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.RevokeVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaymentCommand;
@@ -455,6 +456,82 @@ class RecurringPaymentServiceTest {
         assertThat(recorded.get(2).traceparent()).matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-01$");
         assertThat(recorded.get(3).topic()).isEqualTo(VrpEventPayloads.TOPIC_CONSENT);
         assertThat(recorded.get(4).topic()).isEqualTo(VrpEventPayloads.TOPIC_MANDATE);
+    }
+
+    @Test
+    void shouldRequireScaBeforePaymentAndEnforceAuthoriseGuards() {
+        TestConsentPort consentPort = new TestConsentPort();
+        RecurringPaymentService service = service(
+                consentPort,
+                new TestPaymentPort(),
+                new TestIdempotencyPort(),
+                new TestCachePort(),
+                new TestLockPort()
+        );
+
+        VrpConsent awaiting = service.createConsent(new CreateVrpConsentCommand(
+                "TPP-001",
+                "PSU-001",
+                new BigDecimal("1000.00"),
+                "AED",
+                Instant.parse("2099-01-01T00:00:00Z"),
+                "ix-sca-create",
+                true
+        ));
+        assertThat(awaiting.status()).isEqualTo(VrpConsentStatus.AWAITING_AUTHORISATION);
+
+        assertThatThrownBy(() -> service.submitCollection(new SubmitVrpPaymentCommand(
+                "TPP-001", awaiting.consentId(), "IDEMP-PRE-SCA", new BigDecimal("50.00"), "AED", "ix-pre"
+        ))).isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("awaiting customer SCA authorisation");
+
+        assertThatThrownBy(() -> service.authoriseConsent(new AuthoriseVrpConsentCommand(
+                "CONS-MISSING", "TPP-001", "PSU-001", "SCA-1", "ix-missing"
+        ))).isInstanceOf(ResourceNotFoundException.class);
+
+        assertThatThrownBy(() -> service.authoriseConsent(new AuthoriseVrpConsentCommand(
+                awaiting.consentId(), "TPP-OTHER", "PSU-001", "SCA-1", "ix-tpp"
+        ))).isInstanceOf(ForbiddenException.class);
+
+        assertThatThrownBy(() -> service.authoriseConsent(new AuthoriseVrpConsentCommand(
+                awaiting.consentId(), "TPP-001", "PSU-OTHER", "SCA-1", "ix-psu"
+        ))).isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("PSU mismatch");
+
+        VrpConsent authorised = service.authoriseConsent(new AuthoriseVrpConsentCommand(
+                awaiting.consentId(), "TPP-001", "PSU-001", "SCA-1", "ix-auth"
+        ));
+        assertThat(authorised.status()).isEqualTo(VrpConsentStatus.AUTHORISED);
+        assertThat(service.authoriseConsent(new AuthoriseVrpConsentCommand(
+                awaiting.consentId(), "TPP-001", "PSU-001", "SCA-1", "ix-auth-2"
+        )).status()).isEqualTo(VrpConsentStatus.AUTHORISED);
+
+        VrpCollectionResult paid = service.submitCollection(new SubmitVrpPaymentCommand(
+                "TPP-001", awaiting.consentId(), "IDEMP-POST-SCA", new BigDecimal("200.00"), "AED", "ix-post"
+        ));
+        assertThat(paid.status()).isEqualTo(VrpPaymentStatus.ACCEPTED);
+
+        service.revokeConsent(new RevokeVrpConsentCommand(awaiting.consentId(), "TPP-001", "ix-rev", "Done"));
+        assertThatThrownBy(() -> service.authoriseConsent(new AuthoriseVrpConsentCommand(
+                awaiting.consentId(), "TPP-001", "PSU-001", "SCA-2", "ix-rev-auth"
+        ))).isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("Consent Revoked");
+
+        VrpConsent expired = new VrpConsent(
+                "CONS-EXP-SCA",
+                "TPP-001",
+                "PSU-001",
+                new BigDecimal("1000.00"),
+                "AED",
+                VrpConsentStatus.AWAITING_AUTHORISATION,
+                Instant.parse("2026-02-08T00:00:00Z"),
+                null
+        );
+        consentPort.save(expired);
+        assertThatThrownBy(() -> service.authoriseConsent(new AuthoriseVrpConsentCommand(
+                expired.consentId(), "TPP-001", "PSU-001", "SCA-3", "ix-exp"
+        ))).isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("expired");
     }
 
     private static VrpConsent createConsent(RecurringPaymentService service) {

@@ -76,7 +76,7 @@ public class DefinedScheduleSecurityConfig {
     @Bean
     @ConditionalOnMissingBean(JwtDecoder.class)
     public JwtDecoder defaultAsymmetricJwtDecoder(
-            @Value("${openfinance.security.jwk-set-uri:https://keycloak.internal/realms/open-finance/protocol/openid-connect/certs}") String jwkSetUri
+            @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri:${openfinance.security.jwk-set-uri:https://keycloak.internal/realms/open-finance/protocol/openid-connect/certs}}") String jwkSetUri
     ) {
         return NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
                 .jwsAlgorithms(algs -> {

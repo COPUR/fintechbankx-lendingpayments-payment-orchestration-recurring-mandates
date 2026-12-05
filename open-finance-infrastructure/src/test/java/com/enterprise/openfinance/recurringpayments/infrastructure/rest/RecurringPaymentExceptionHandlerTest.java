@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -47,5 +48,11 @@ class RecurringPaymentExceptionHandlerTest {
         assertThat(business.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(badRequest.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(unexpected.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+
+        ResponseEntity<VrpErrorResponse> optimistic = handler.handleOptimisticConflict(
+                new ObjectOptimisticLockingFailureException("VrpConsentEntity", "CONS-1"),
+                request
+        );
+        assertThat(optimistic.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 }

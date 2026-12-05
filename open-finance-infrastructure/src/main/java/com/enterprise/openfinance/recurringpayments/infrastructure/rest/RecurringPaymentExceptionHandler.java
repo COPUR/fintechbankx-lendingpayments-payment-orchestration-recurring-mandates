@@ -8,6 +8,7 @@ import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpE
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -33,6 +34,13 @@ public class RecurringPaymentExceptionHandler {
                                                            HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(VrpErrorResponse.of("CONFLICT", exception.getMessage(), interactionId(request)));
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<VrpErrorResponse> handleOptimisticConflict(ObjectOptimisticLockingFailureException exception,
+                                                                     HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(VrpErrorResponse.of("CONFLICT", "Concurrent state modification conflict", interactionId(request)));
     }
 
     @ExceptionHandler(BusinessRuleViolationException.class)

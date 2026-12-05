@@ -9,8 +9,20 @@ public record CreateVrpConsentCommand(
         BigDecimal maxAmount,
         String currency,
         Instant expiresAt,
-        String interactionId
+        String interactionId,
+        boolean requireSca
 ) {
+
+    public CreateVrpConsentCommand(
+            String tppId,
+            String psuId,
+            BigDecimal maxAmount,
+            String currency,
+            Instant expiresAt,
+            String interactionId
+    ) {
+        this(tppId, psuId, maxAmount, currency, expiresAt, interactionId, false);
+    }
 
     public CreateVrpConsentCommand {
         if (isBlank(tppId)) {

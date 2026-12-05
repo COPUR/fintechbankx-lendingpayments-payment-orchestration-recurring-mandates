@@ -1,6 +1,7 @@
 package com.enterprise.openfinance.recurringpayments.domain.model;
 
 public enum VrpConsentStatus {
+    AWAITING_AUTHORISATION("AwaitingAuthorisation", false),
     AUTHORISED("Authorised", true),
     REVOKED("Revoked", false),
     EXPIRED("Expired", false);
