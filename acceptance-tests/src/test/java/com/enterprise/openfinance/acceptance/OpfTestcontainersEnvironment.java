@@ -47,7 +47,9 @@ public final class OpfTestcontainersEnvironment {
     private static final Network NETWORK = Network.newNetwork();
 
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(
-        DockerImageName.parse("postgres:17.11-alpine")
+        DockerImageName.parse(
+            "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+        ).asCompatibleSubstituteFor("postgres")
     )
         .withNetwork(NETWORK)
         .withNetworkAliases("opf-postgres")
@@ -56,14 +58,18 @@ public final class OpfTestcontainersEnvironment {
         .withPassword("opf-accept-pass-" + "2026");
 
     private static final KafkaContainer KAFKA = new KafkaContainer(
-        DockerImageName.parse("apache/kafka:4.3.1")
+        DockerImageName.parse(
+            "apache/kafka@sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837"
+        )
     )
         .withNetwork(NETWORK)
         .withNetworkAliases("opf-kafka");
 
     @SuppressWarnings("resource")
     private static final GenericContainer<?> REDIS = new GenericContainer<>(
-        DockerImageName.parse("redis:8.6.3-alpine")
+        DockerImageName.parse(
+            "redis@sha256:d146f83b1e0f02fc27c26a50cee39338c736674c5959db84363e6ae3cd9e02d2"
+        ).asCompatibleSubstituteFor("redis")
     )
         .withNetwork(NETWORK)
         .withNetworkAliases("opf-redis")
@@ -72,7 +78,9 @@ public final class OpfTestcontainersEnvironment {
 
     @SuppressWarnings("resource")
     private static final GenericContainer<?> WIREMOCK = new GenericContainer<>(
-        DockerImageName.parse("wiremock/wiremock:2.32.0-alpine")
+        DockerImageName.parse(
+            "wiremock/wiremock@sha256:c616eeb5af8b0d8de2eaab3e02295dd05a7bec657fc1adbf481b8646cf5f19de"
+        ).asCompatibleSubstituteFor("wiremock/wiremock")
     )
         .withNetwork(NETWORK)
         .withNetworkAliases("opf-wiremock")

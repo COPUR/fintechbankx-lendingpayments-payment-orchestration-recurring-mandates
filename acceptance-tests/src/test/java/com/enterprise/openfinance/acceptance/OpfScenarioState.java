@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -87,6 +88,7 @@ public class OpfScenarioState {
     private String lastSinglePaymentConsentAlias;
     private String lastSinglePaymentAmount;
     private String lastSinglePaymentIdempotencyKey;
+    private OpenApiContractVerifier.ContractVerificationResult lastContractResult;
 
     public OpfScenarioState(
         OpfAcceptanceApplication.RuntimeRsaKeyring keyring,
@@ -121,6 +123,7 @@ public class OpfScenarioState {
         this.lastSinglePaymentConsentAlias = null;
         this.lastSinglePaymentAmount = null;
         this.lastSinglePaymentIdempotencyKey = null;
+        this.lastContractResult = null;
         resetWireMock();
         if (this.kafkaConsumer != null) {
             this.kafkaConsumer.close();
@@ -256,6 +259,14 @@ public class OpfScenarioState {
         return executeHttp(builder.POST(HttpRequest.BodyPublishers.ofString(body)).build());
     }
 
+    public HttpResponse<String> callBootUnauthenticated(String method, String path) {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(bootBaseUrl() + path))
+            .timeout(Duration.ofSeconds(10))
+            .method(method.toUpperCase(Locale.ROOT), HttpRequest.BodyPublishers.noBody())
+            .build();
+        return executeHttp(req);
+    }
+
     public HttpResponse<String> callWireMock(
         String method,
         String path,
@@ -281,10 +292,11 @@ public class OpfScenarioState {
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
             builder.header("Idempotency-Key", idempotencyKey);
         }
-        if ("POST".equalsIgnoreCase(method)) {
-            builder.POST(HttpRequest.BodyPublishers.ofString(body == null ? "{}" : body));
+        String normalizedMethod = method.toUpperCase(Locale.ROOT);
+        if ("POST".equals(normalizedMethod) || "PUT".equals(normalizedMethod) || "PATCH".equals(normalizedMethod)) {
+            builder.method(normalizedMethod, HttpRequest.BodyPublishers.ofString(body == null ? "{}" : body));
         } else {
-            builder.GET();
+            builder.method(normalizedMethod, HttpRequest.BodyPublishers.noBody());
         }
         return executeHttp(builder.build());
     }
@@ -414,6 +426,14 @@ public class OpfScenarioState {
 
     public String getLastSinglePaymentIdempotencyKey() {
         return lastSinglePaymentIdempotencyKey;
+    }
+
+    public void setLastContractResult(OpenApiContractVerifier.ContractVerificationResult result) {
+        this.lastContractResult = result;
+    }
+
+    public OpenApiContractVerifier.ContractVerificationResult getLastContractResult() {
+        return lastContractResult;
     }
 
     public String getLastSinglePaymentPath() {

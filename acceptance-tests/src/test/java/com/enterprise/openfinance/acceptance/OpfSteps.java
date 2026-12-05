@@ -20,9 +20,8 @@ import java.util.Objects;
 import org.opentest4j.TestAbortedException;
 
 /**
- * OPF-specific Cucumber v1.1 step definitions implementing the v0.1 walking skeleton across
- * AIS consent lifecycle, AIS accounts/balances, single instant payment idempotency,
- * and VRP mandates against PostgreSQL, Redis, Apache Kafka KRaft, WireMock, and Spring Boot.
+ * OPF-specific Cucumber v1.1 step definitions (with v1.0 transition aliases) implementing
+ * the v0.1 walking skeleton and @adm-g contract checks against Testcontainers and Spring Boot.
  */
 public class OpfSteps {
 
@@ -36,7 +35,7 @@ public class OpfSteps {
     public void beforeScenario(Scenario scenario) {
         Collection<String> tags = scenario.getSourceTagNames();
         if (!tags.contains("@mvp-v0.1")) {
-            throw new TestAbortedException("Deferred beyond OPF v0.1 walking skeleton: " + tags);
+            throw new TestAbortedException("Deferred beyond OPF v0.1 walking skeleton + @adm-g guard: " + tags);
         }
         state.reset(scenario.getName());
     }
@@ -49,6 +48,11 @@ public class OpfSteps {
     @Given("TPP {string} is registered with role {string}")
     public void tppIsRegisteredWithRole(String clientId, String role) {
         state.setTpp(clientId, role);
+    }
+
+    @Given("a TPP client {string} is registered with role {string}")
+    public void legacyTppClientRegisteredWithRole(String clientId, String role) {
+        tppIsRegisteredWithRole(clientId, role);
     }
 
     @Given("customer {string} holds accounts at LFI {string}")
@@ -93,6 +97,11 @@ public class OpfSteps {
         );
     }
 
+    @When("the agent requests consent {string} with permissions {string} valid for {int} days")
+    public void legacyAgentRequestsConsent(String alias, String csvPermissions, int validDays) {
+        theTppAgentHasRequestedConsent(alias, csvPermissions, validDays);
+    }
+
     @When("customer {string} authorises consent {string}")
     public void customerAuthorisesConsent(String customerId, String alias) {
         ConsentRecord existing = Objects.requireNonNull(state.consents().get(alias), "Unknown consent: " + alias);
@@ -131,6 +140,11 @@ public class OpfSteps {
             alias,
             new ConsentRecord(alias, existing.consentId(), customerId, existing.permissions(), "Authorised", false)
         );
+    }
+
+    @When("customer {string} authorises consent {string} at the LFI")
+    public void legacyCustomerAuthorisesConsentAtLfi(String customerId, String alias) {
+        customerAuthorisesConsent(customerId, alias);
     }
 
     @Then("consent {string} has status {string}")
@@ -174,12 +188,22 @@ public class OpfSteps {
         );
     }
 
+    @Given("consent {string} is authorised for customer {string}")
+    public void legacyConsentAuthorisedForCustomer(String alias, String customerId) {
+        customerHasAuthorisedConsent(customerId, alias);
+    }
+
     @Given("the TPP agent has read the accounts under consent {string}")
     public void theTppAgentHasReadAccountsUnderConsent(String alias) {
         ConsentRecord consent = Objects.requireNonNull(state.consents().get(alias), "Unknown consent: " + alias);
         HttpResponse<String> resp = state.callWireMock("GET", "/accounts", consent.consentId(), null, null);
         assertEquals(200, resp.statusCode(), resp.body());
         state.redisSet("ais:accounts:" + consent.consentId(), resp.body());
+    }
+
+    @When("the agent reads accounts under consent {string}")
+    public void legacyAgentReadsAccountsUnderConsent(String alias) {
+        theTppAgentHasReadAccountsUnderConsent(alias);
     }
 
     @When("the TPP agent reads the balance of account {string} under consent {string}")
@@ -194,6 +218,11 @@ public class OpfSteps {
         );
         assertEquals(200, resp.statusCode(), resp.body());
         state.redisSet("ais:balance:" + consent.consentId() + ":" + accountId, resp.body());
+    }
+
+    @When("the agent reads balances of account {string} under consent {string}")
+    public void legacyAgentReadsBalancesUnderConsent(String accountId, String alias) {
+        theTppAgentReadsBalanceOfAccountUnderConsent(accountId, alias);
     }
 
     @Then("the account list includes account {string}")
@@ -212,12 +241,22 @@ public class OpfSteps {
         assertTrue(found, "Expected account " + accountId + " in " + cached);
     }
 
+    @Then("the accounts response lists account {string}")
+    public void legacyAccountsResponseListsAccount(String accountId) {
+        theAccountListIncludesAccount(accountId);
+    }
+
     @Then("the available balance of account {string} is reported in {string}")
     public void theAvailableBalanceOfAccountIsReportedIn(String accountId, String expectedCurrency) {
         JsonNode balances = state.getLastResponseJson().path("Data").path("Balance");
         assertTrue(balances.isArray() && !balances.isEmpty(), "Expected Balance array");
         assertEquals(accountId, balances.get(0).path("AccountId").asText());
         assertEquals(expectedCurrency, balances.get(0).path("Amount").path("Currency").asText());
+    }
+
+    @Then("the available balance of account {string} is returned in {string}")
+    public void legacyAvailableBalanceReturnedIn(String accountId, String expectedCurrency) {
+        theAvailableBalanceOfAccountIsReportedIn(accountId, expectedCurrency);
     }
 
     @Given("customer {string} has authorised payment consent {string} with a limit of {bigdecimal} {word}")
@@ -237,6 +276,11 @@ public class OpfSteps {
             alias,
             new ConsentRecord(alias, consentId, customerId, List.of("Payments"), "Authorised", false)
         );
+    }
+
+    @Given("payment consent {string} is authorised for customer {string} with a limit of {string} {word}")
+    public void legacyPaymentConsentAuthorised(String alias, String customerId, String limit, String currency) {
+        customerHasAuthorisedPaymentConsentWithLimit(customerId, alias, new BigDecimal(limit), currency);
     }
 
     @Given("customer {string} has authorised VRP consent {string} with a per-payment cap of {bigdecimal} {word} and a monthly cap of {bigdecimal} {word}")
@@ -271,6 +315,24 @@ public class OpfSteps {
         state.vrpPerPaymentCaps().put(alias, perPaymentCap);
     }
 
+    @Given("a VRP consent {string} is authorised with per-payment cap {string} {word} and monthly cap {string} {word}")
+    public void legacyVrpConsentAuthorised(
+        String alias,
+        String perCap,
+        String perCur,
+        String monthlyCap,
+        String monCur
+    ) {
+        customerHasAuthorisedVrpConsentWithCaps(
+            state.getCustomerId(),
+            alias,
+            new BigDecimal(perCap),
+            perCur,
+            new BigDecimal(monthlyCap),
+            monCur
+        );
+    }
+
     @Given("the TPP agent has paid {bigdecimal} {word} under consent {string} as payment {string}")
     public void theTppAgentHasPaid(BigDecimal amount, String currency, String alias, String idemKey) {
         submitPayment(amount, currency, alias, idemKey);
@@ -279,6 +341,11 @@ public class OpfSteps {
     @When("the TPP agent pays {bigdecimal} {word} under consent {string} as payment {string}")
     public void theTppAgentPays(BigDecimal amount, String currency, String alias, String idemKey) {
         submitPayment(amount, currency, alias, idemKey);
+    }
+
+    @When("the agent submits a payment of {string} {word} under consent {string} with idempotency key {string}")
+    public void legacyAgentSubmitsPayment(String amount, String currency, String alias, String idemKey) {
+        submitPayment(new BigDecimal(amount), currency, alias, idemKey);
     }
 
     private void submitPayment(BigDecimal amount, String currency, String alias, String idemKey) {
@@ -374,7 +441,12 @@ public class OpfSteps {
         assertEquals(expectedStatus, state.getLastResponseJson().path("Data").path("Status").asText());
     }
 
-    // --- Deferred v0.2 / v0.3 step definitions (0 undefined steps; executed under future milestones) ---
+    @Then("payment {string} reaches status {string}")
+    public void legacyPaymentReachesStatus(String paymentAlias, String expectedStatus) {
+        paymentHasStatus(paymentAlias, expectedStatus);
+    }
+
+    // --- Deferred v0.2 / v0.3 / ADM steps (0 undefined steps; executed under future milestones) ---
 
     @When("customer {string} revokes consent {string}")
     public void deferredRevokeConsent(String customerId, String alias) {
@@ -406,6 +478,11 @@ public class OpfSteps {
         throw new TestAbortedException("Deferred v0.2 step");
     }
 
+    @Given("customer {string} has authorised consent {string} covering only account {string}")
+    public void deferredAuthorisedConsentCoveringAccount(String customerId, String alias, String accountId) {
+        throw new TestAbortedException("Deferred ADM Phase C step");
+    }
+
     @When("the TPP agent reads the transactions of account {string} under consent {string}")
     public void deferredReadTransactions(String accountId, String alias) {
         throw new TestAbortedException("Deferred v0.2 step");
@@ -414,6 +491,36 @@ public class OpfSteps {
     @Then("no cached account data remains for consent {string}")
     public void deferredNoCachedAccountData(String alias) {
         throw new TestAbortedException("Deferred v0.3 step");
+    }
+
+    @Given("the validity period of consent {string} has ended")
+    public void deferredConsentExpired(String alias) {
+        throw new TestAbortedException("Deferred ADM Phase B step");
+    }
+
+    @When("a request arrives without a client certificate")
+    public void deferredRequestWithoutClientCert() {
+        throw new TestAbortedException("Deferred ADM Phase D step");
+    }
+
+    @Then("repository {string} publishes an event contract for {string}")
+    public void deferredRepoPublishesEventContract(String repo, String topic) {
+        throw new TestAbortedException("Deferred ADM Phase G @gap step");
+    }
+
+    @Then("no account data is returned")
+    public void deferredNoAccountDataReturned() {
+        throw new TestAbortedException("Deferred ADM Preliminary step");
+    }
+
+    @When("customer {string} opens the consent dashboard")
+    public void deferredCustomerOpensDashboard(String customerId) {
+        throw new TestAbortedException("Deferred ADM Phase A @gap step");
+    }
+
+    @Then("the consent dashboard lists consents {string} with their status")
+    public void deferredConsentDashboardLists(String consents) {
+        throw new TestAbortedException("Deferred ADM Phase A @gap step");
     }
 
     @Given("the LFI rejects every execution attempt")

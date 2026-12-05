@@ -48,7 +48,9 @@ jobs:
       - name: Lint Gherkin feature files
         env:
           NPM_CONFIG_CACHE: /tmp/.npm
-        run: npx -y gherkin-lint@4.2.4 -c .gherkin-lintrc acceptance-tests/src/test/resources/features/opf/*.feature
+        run: |
+          mapfile -t features < <(find acceptance-tests/src/test/resources/features -name '*.feature' | sort)
+          npx -y gherkin-lint@4.2.4 -c .gherkin-lintrc "${features[@]}"
 
       - name: Run OPF MVP acceptance tests
         shell: bash

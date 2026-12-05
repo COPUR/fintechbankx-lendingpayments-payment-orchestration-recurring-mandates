@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import io.cucumber.java.en.Given;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,16 +16,25 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import org.opentest4j.TestAbortedException;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Shared cross-family MVP v1.1 acceptance step vocabulary backed by Testcontainers and Kafka CloudEvents.
+ * Shared cross-family MVP v1.1 acceptance step definitions (with v1.0 transition aliases)
+ * backed by Testcontainers, real Spring Boot handler mappings, Redis, and Kafka CloudEvents.
  */
 public class CommonSteps {
 
     private final OpfScenarioState state;
+    private final RequestMappingHandlerMapping handlerMapping;
 
-    public CommonSteps(OpfScenarioState state) {
+    public CommonSteps(
+        OpfScenarioState state,
+        @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping handlerMapping
+    ) {
         this.state = Objects.requireNonNull(state);
+        this.handlerMapping = Objects.requireNonNull(handlerMapping);
     }
 
     @Given("the {string} acceptance stack is running")
@@ -38,6 +47,11 @@ public class CommonSteps {
         );
         assertEquals(200, health.statusCode(), health.body());
         assertTrue(health.body().contains("\"UP\""), "Expected UP health response, got: " + health.body());
+    }
+
+    @Given("the {string} acceptance stack is running in Testcontainers")
+    public void legacyAcceptanceStackIsRunningInTestcontainers(String family) throws Exception {
+        theAcceptanceStackIsRunning(family);
     }
 
     @Then("^the request is (accepted|unauthenticated|declined|forbidden|rejected as a conflict|rejected)$")
@@ -57,11 +71,21 @@ public class CommonSteps {
         }
     }
 
+    @Then("the response status is {int}")
+    public void legacyTheResponseStatusIs(int expectedStatus) {
+        assertEquals(expectedStatus, state.getEffectiveStatusCode());
+    }
+
     @Then("the refusal reason is {string}")
     public void theRefusalReasonIs(String expectedType) {
         String contentType = state.getLastResponse().headers().firstValue("Content-Type").orElse("");
         assertTrue(contentType.contains("problem+json"), "Expected application/problem+json, got " + contentType);
         assertEquals(expectedType, state.getLastResponseJson().path("type").asText());
+    }
+
+    @Then("the response is a problem detail with type {string}")
+    public void legacyResponseIsAProblemDetailWithType(String expectedType) {
+        theRefusalReasonIs(expectedType);
     }
 
     @Then("an event {string} is emitted")
@@ -73,6 +97,11 @@ public class CommonSteps {
         }
     }
 
+    @Then("an event {string} is published with CloudEvents headers")
+    public void legacyAnEventIsPublishedWithCloudEventsHeaders(String topic) {
+        anEventIsEmitted(topic);
+    }
+
     @Then("the emitted event {string} has {string} set to {string}")
     public void theEmittedEventHasFieldSetTo(String topic, String field, String expectedValue) {
         List<OpfScenarioState.CapturedCloudEvent> events = state.pollKafkaForTopic(topic, Duration.ofSeconds(5));
@@ -82,18 +111,38 @@ public class CommonSteps {
         assertEquals(expectedValue, payload.path(field).asText(), "Payload mismatch: " + latest.payloadJson());
     }
 
+    @Then("the event {string} carries {string} = {string}")
+    public void legacyTheEventCarriesFieldEquals(String topic, String field, String expectedValue) {
+        theEmittedEventHasFieldSetTo(topic, field, expectedValue);
+    }
+
     @Then("no event {string} is emitted")
     public void noEventIsEmitted(String topic) {
         List<OpfScenarioState.CapturedCloudEvent> events = state.capturedEventsForTopic(topic);
         assertTrue(events.isEmpty(), "Expected no events on topic " + topic + ", got " + events.size());
     }
 
+    @Then("no event {string} is published")
+    public void legacyNoEventIsPublished(String topic) {
+        noEventIsEmitted(topic);
+    }
+
     @When("the same request is retried")
     public void theSameRequestIsRetried() {
-        String key = Objects.requireNonNull(
-            state.getLastSinglePaymentIdempotencyKey(),
-            "No prior single payment idempotency key recorded to retry"
+        retryByIdempotencyKey(
+            Objects.requireNonNull(
+                state.getLastSinglePaymentIdempotencyKey(),
+                "No prior single payment idempotency key recorded to retry"
+            )
         );
+    }
+
+    @When("the same request is replayed with idempotency key {string}")
+    public void legacySameRequestIsReplayedWithKey(String key) {
+        retryByIdempotencyKey(key);
+    }
+
+    private void retryByIdempotencyKey(String key) {
         String scoped = state.scopedKey(key);
         String redisKey = "pis:idempotency:" + state.getTppClientId() + ":" + scoped;
         String replayProbeId = "PAY-PIS-REPLAY-" + scoped;
@@ -121,6 +170,11 @@ public class CommonSteps {
         assertEquals(1, wireMockHits, "Expected downstream LFI /api/v1/payments called exactly once");
     }
 
+    @Then("the replay returns the original result without a second side effect")
+    public void legacyReplayReturnsOriginalResult() {
+        theRetryReturnsTheOriginalOutcomeWithoutASecondSideEffect();
+    }
+
     @Then("exactly one event {string} is emitted for {string}")
     public void exactlyOneEventIsEmittedForKey(String topic, String key) {
         String scoped = state.scopedKey(key);
@@ -130,5 +184,110 @@ public class CommonSteps {
             .toList();
         assertEquals(1, matching.size(), "Expected exactly 1 event for key " + scoped + ", got " + matching.size());
         OpfScenarioState.assertCloudEventsHeaders(matching.get(0), topic);
+    }
+
+    @Then("exactly one event {string} is published for key {string}")
+    public void legacyExactlyOneEventPublishedForKey(String topic, String key) {
+        exactlyOneEventIsEmittedForKey(topic, key);
+    }
+
+    // --- TOGAF ADM Phase G (@adm-g @mvp-v0.1) Contract Conformance ---
+
+    @When("repository {string} is verified against contract {string}")
+    public void repositoryIsVerifiedAgainstContract(String repository, String contractPath) {
+        OpenApiContractVerifier.ContractVerificationResult result =
+            OpenApiContractVerifier.verify(repository, contractPath, state, handlerMapping);
+        state.setLastContractResult(result);
+    }
+
+    @Then("every documented operation conforms to the contract")
+    public void everyDocumentedOperationConformsToTheContract() {
+        OpenApiContractVerifier.ContractVerificationResult result = Objects.requireNonNull(
+            state.getLastContractResult(),
+            "No contract verification result recorded"
+        );
+        assertTrue(
+            result.isConformant(),
+            "OpenAPI conformance violations for " + result.repository() + ": " + result.failures()
+        );
+    }
+
+    @Then("no undocumented operation is exposed")
+    public void noUndocumentedOperationIsExposed() {
+        OpenApiContractVerifier.ContractVerificationResult result = Objects.requireNonNull(
+            state.getLastContractResult(),
+            "No contract verification result recorded"
+        );
+        assertTrue(
+            result.failures().stream().noneMatch(msg -> msg.contains("Undocumented") || msg.contains("404")),
+            "Undocumented operations exposed for " + result.repository() + ": " + result.failures()
+        );
+    }
+
+    // --- Deferred ADM v0.2 / v0.3 shared step definitions ---
+
+    @Then("personal data {string} is masked in logs and events")
+    public void deferredPersonalDataMasked(String fields) {
+        throw new TestAbortedException("Deferred ADM Phase C step");
+    }
+
+    @Then("every emitted event carries the CloudEvents attributes {string}")
+    public void deferredEveryEventCarriesCloudEventsAttributes(String attributes) {
+        throw new TestAbortedException("Deferred ADM Phase C step");
+    }
+
+    @When("the {string} operation is called {int} times")
+    public void deferredOperationCalledNTimes(String op, int n) {
+        throw new TestAbortedException("Deferred ADM Phase D step");
+    }
+
+    @Then("the p95 response time is under {int} ms")
+    public void deferredP95UnderMs(int ms) {
+        throw new TestAbortedException("Deferred ADM Phase D step");
+    }
+
+    @Given("the {string} is unavailable")
+    public void deferredDependencyUnavailable(String dependency) {
+        throw new TestAbortedException("Deferred ADM step");
+    }
+
+    @Then("an event {string} is emitted after the {string} recovers")
+    public void deferredEventEmittedAfterRecovery(String topic, String dependency) {
+        throw new TestAbortedException("Deferred ADM Phase D step");
+    }
+
+    @Then("the trace of the journey carries the attributes {string}")
+    public void deferredTraceCarriesAttributes(String attrs) {
+        throw new TestAbortedException("Deferred ADM Phase D step");
+    }
+
+    @Then("no secret value appears in logs, events or responses")
+    public void deferredNoSecretLeaked() {
+        throw new TestAbortedException("Deferred ADM Phase D step");
+    }
+
+    @Then("no call leaves the {string} product family")
+    public void deferredNoCallLeavesProductFamily(String family) {
+        throw new TestAbortedException("Deferred ADM Preliminary step");
+    }
+
+    @Given("contract {string} of repository {string} at its last release is the compatibility baseline")
+    public void deferredCompatibilityBaseline(String contract, String repo) {
+        throw new TestAbortedException("Deferred ADM Phase H step");
+    }
+
+    @When("the candidate contract on the main branch is compared with the baseline")
+    public void deferredCandidateComparedWithBaseline() {
+        throw new TestAbortedException("Deferred ADM Phase H step");
+    }
+
+    @Then("no breaking change is reported")
+    public void deferredNoBreakingChangeReported() {
+        throw new TestAbortedException("Deferred ADM Phase H step");
+    }
+
+    @Given("the release toggle for use case {string} is off")
+    public void deferredReleaseToggleOff(String useCase) {
+        throw new TestAbortedException("Deferred ADM Phase H step");
     }
 }
