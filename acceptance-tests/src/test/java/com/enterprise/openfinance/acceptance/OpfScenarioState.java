@@ -230,7 +230,12 @@ public class OpfScenarioState {
         record.headers().add(new RecordHeader("ce_type", topic.getBytes(StandardCharsets.UTF_8)));
         record.headers().add(new RecordHeader("ce_specversion", "1.0".getBytes(StandardCharsets.UTF_8)));
         record.headers().add(new RecordHeader("ce_source", source.getBytes(StandardCharsets.UTF_8)));
-        record.headers().add(new RecordHeader("ce_time", Instant.now().toString().getBytes(StandardCharsets.UTF_8)));
+        record.headers().add(
+            new RecordHeader(
+                "ce_time",
+                ConsentBuilder.FIXED_CLOCK.instant().toString().getBytes(StandardCharsets.UTF_8)
+            )
+        );
         record.headers().add(new RecordHeader("traceparent", tp.getBytes(StandardCharsets.UTF_8)));
         record.headers().add(new RecordHeader("mandateid", mandateId.getBytes(StandardCharsets.UTF_8)));
         try {

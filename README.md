@@ -128,7 +128,7 @@ Bu repository, FinTechBankX DDD/EDA dönüşümünde **svc-pay-recurring-mandate
 
 - **Module:** [`acceptance-tests/build.gradle`](acceptance-tests/build.gradle) — Cucumber-JVM 7 (`7.20.1`) + JUnit 5 Platform Suite (`@Suite`) backed by `@sha256:`-pinned Testcontainers (PostgreSQL 16.16-alpine, Apache Kafka KRaft 4.3.1, Redis 8.6.3-alpine, WireMock 2.32.0-alpine).
 - **Features, Contracts & Gates:** Verbatim Gherkin v1.1 specs ([`STEP-CHANGES-v1.1.md`](STEP-CHANGES-v1.1.md)) in [`acceptance-tests/src/test/resources/features/opf`](acceptance-tests/src/test/resources/features/opf) and ADM iteration-1 specs in [`acceptance-tests/src/test/resources/features/opf/adm`](acceptance-tests/src/test/resources/features/opf/adm), OPF OpenAPI contract fixtures in [`acceptance-tests/src/test/resources/contracts`](acceptance-tests/src/test/resources/contracts), lint config [`.gherkin-lintrc`](.gherkin-lintrc), gates [`gates.json`](gates.json), and shippability scorer [`tools/score.py`](tools/score.py) (`--by-phase`).
-- **CI Regression Workflow:** [`.github/workflows/regression.yml`](.github/workflows/regression.yml) runs `@mvp and @smoke and @opf` on pull requests and the full `@mvp` suite nightly at `02:00 Asia/Dubai` (`22:00 UTC`), emitting Cucumber JSON/JUnit XML, PR scorecard comments, and `reports/score.json` for `PLT-36`.
+- **CI Regression Workflow:** [`.github/workflows/regression.yml`](.github/workflows/regression.yml) runs `(@mvp and @smoke and @opf) or (@opf and @mvp-v0.1)` on pull requests and the full `@mvp` suite nightly at `02:00 Asia/Dubai` (`22:00 UTC`), emitting Cucumber JSON/JUnit XML, PR scorecard comments, and `reports/score.json` for `PLT-36`.
 
 ## Katkı
 - Katkı süreci için `CONTRIBUTING.md` ve squad runbook'ları izlenmelidir.
