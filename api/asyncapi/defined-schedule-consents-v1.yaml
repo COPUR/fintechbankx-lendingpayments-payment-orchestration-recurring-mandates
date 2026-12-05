@@ -1,0 +1,297 @@
+asyncapi: 3.0.0
+id: urn:com:fintechbankx:openfinance:defined-schedule-consents
+info:
+  title: Open Finance Defined-Schedule Payment Consents Events (OF-08)
+  version: 1.0.0
+  description: >
+    Transactional outbox CloudEvents 1.0 contracts for OPF-28 ([OF-08]) defined-schedule payment consents
+    and instalment executions inside the Open Finance bounded context.
+defaultContentType: application/json
+channels:
+  evt.of.consent.v1:
+    address: evt.of.consent.v1
+    description: Consent lifecycle telemetry for defined-schedule consents.
+    messages:
+      DefinedScheduleConsentLifecycleEvent:
+        $ref: "#/components/messages/DefinedScheduleConsentLifecycleEvent"
+  evt.pay.mandate.v1:
+    address: evt.pay.mandate.v1
+    description: Mandate schedule locking, instalment settlement, completion, and revocation events.
+    messages:
+      DefinedScheduleMandateEvent:
+        $ref: "#/components/messages/DefinedScheduleMandateEvent"
+  evt.pay.payment.v1:
+    address: evt.pay.payment.v1
+    description: Settled scheduled instalment payment facts.
+    messages:
+      DefinedSchedulePaymentSettledEvent:
+        $ref: "#/components/messages/DefinedSchedulePaymentSettledEvent"
+  evt.pay.payment.failed.v1:
+    address: evt.pay.payment.failed.v1
+    description: Rejected or failed scheduled instalment execution facts persisted via noRollbackFor audit.
+    messages:
+      DefinedSchedulePaymentFailedEvent:
+        $ref: "#/components/messages/DefinedSchedulePaymentFailedEvent"
+operations:
+  publishConsentLifecycleEvent:
+    action: send
+    channel:
+      $ref: "#/channels/evt.of.consent.v1"
+  publishMandateEvent:
+    action: send
+    channel:
+      $ref: "#/channels/evt.pay.mandate.v1"
+  publishPaymentSettledEvent:
+    action: send
+    channel:
+      $ref: "#/channels/evt.pay.payment.v1"
+  publishPaymentFailedEvent:
+    action: send
+    channel:
+      $ref: "#/channels/evt.pay.payment.failed.v1"
+components:
+  schemas:
+    CloudEventHeaders:
+      type: object
+      additionalProperties: false
+      required:
+        - ce_id
+        - ce_type
+        - ce_specversion
+        - ce_source
+        - ce_time
+        - traceparent
+      properties:
+        ce_id:
+          type: string
+          minLength: 4
+        ce_type:
+          type: string
+          enum:
+            - evt.of.consent.v1
+            - evt.pay.mandate.v1
+            - evt.pay.payment.v1
+            - evt.pay.payment.failed.v1
+        ce_specversion:
+          type: string
+          const: "1.0"
+        ce_source:
+          type: string
+          const: "/open-finance/defined-schedule-consents"
+        ce_time:
+          type: string
+          format: date-time
+        traceparent:
+          type: string
+          pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+        mandateid:
+          type: string
+          minLength: 1
+    DefinedScheduleConsentLifecyclePayload:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - consentId
+        - tppId
+        - psuId
+        - status
+        - currency
+        - maxPaymentAmountMinorUnits
+        - maxPaymentCount
+        - occurredAt
+      properties:
+        eventType:
+          type: string
+          enum:
+            - CONSENT_CREATED
+            - CONSENT_AUTHORISED
+            - CONSENT_REVOKED
+            - CONSENT_COMPLETED
+            - CONSENT_EXPIRED
+        consentId:
+          type: string
+          minLength: 4
+        tppId:
+          type: string
+          minLength: 2
+        psuId:
+          type: string
+          minLength: 2
+        mandateId:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [AWAITING_AUTHORISATION, AUTHORISED, COMPLETED, REVOKED, EXPIRED, REJECTED]
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        maxPaymentAmountMinorUnits:
+          type: integer
+          minimum: 1
+        maxPaymentCount:
+          type: integer
+          minimum: 1
+        reason:
+          type: ["string", "null"]
+        occurredAt:
+          type: string
+          format: date-time
+    DefinedScheduleMandatePayload:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - consentId
+        - tppId
+        - currency
+        - scheduledCount
+        - settledCount
+        - occurredAt
+      properties:
+        eventType:
+          type: string
+          enum:
+            - MANDATE_SCHEDULE_LOCKED
+            - MANDATE_INSTALMENT_SETTLED
+            - MANDATE_REVOKED
+            - MANDATE_COMPLETED
+        consentId:
+          type: string
+          minLength: 4
+        tppId:
+          type: string
+          minLength: 2
+        mandateId:
+          type: ["string", "null"]
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        scheduledCount:
+          type: integer
+          minimum: 1
+        settledCount:
+          type: integer
+          minimum: 0
+        occurredAt:
+          type: string
+          format: date-time
+    DefinedSchedulePaymentSettledPayload:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - paymentId
+        - consentId
+        - sequenceNumber
+        - creditorId
+        - amountMinorUnits
+        - currency
+        - dueDate
+        - occurredAt
+      properties:
+        eventType:
+          type: string
+          const: "PAYMENT_SETTLED"
+        paymentId:
+          type: string
+          minLength: 4
+        consentId:
+          type: string
+          minLength: 4
+        sequenceNumber:
+          type: integer
+          minimum: 1
+        creditorId:
+          type: string
+          minLength: 2
+        amountMinorUnits:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        dueDate:
+          type: string
+          format: date
+        mandateId:
+          type: ["string", "null"]
+        occurredAt:
+          type: string
+          format: date-time
+    DefinedSchedulePaymentFailedPayload:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - paymentId
+        - consentId
+        - sequenceNumber
+        - creditorId
+        - amountMinorUnits
+        - currency
+        - failureCode
+        - failureReason
+        - occurredAt
+      properties:
+        eventType:
+          type: string
+          const: "PAYMENT_FAILED"
+        paymentId:
+          type: string
+          minLength: 4
+        consentId:
+          type: string
+          minLength: 4
+        sequenceNumber:
+          type: integer
+          minimum: 1
+        creditorId:
+          type: string
+          minLength: 2
+        amountMinorUnits:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        failureCode:
+          type: string
+          minLength: 2
+        failureReason:
+          type: string
+          minLength: 2
+        mandateId:
+          type: ["string", "null"]
+        occurredAt:
+          type: string
+          format: date-time
+  messages:
+    DefinedScheduleConsentLifecycleEvent:
+      name: DefinedScheduleConsentLifecycleEvent
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/CloudEventHeaders"
+      payload:
+        $ref: "#/components/schemas/DefinedScheduleConsentLifecyclePayload"
+    DefinedScheduleMandateEvent:
+      name: DefinedScheduleMandateEvent
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/CloudEventHeaders"
+      payload:
+        $ref: "#/components/schemas/DefinedScheduleMandatePayload"
+    DefinedSchedulePaymentSettledEvent:
+      name: DefinedSchedulePaymentSettledEvent
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/CloudEventHeaders"
+      payload:
+        $ref: "#/components/schemas/DefinedSchedulePaymentSettledPayload"
+    DefinedSchedulePaymentFailedEvent:
+      name: DefinedSchedulePaymentFailedEvent
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/CloudEventHeaders"
+      payload:
+        $ref: "#/components/schemas/DefinedSchedulePaymentFailedPayload"

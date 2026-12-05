@@ -1,0 +1,32 @@
+apiVersion: asp.fintechbankx.io/v1alpha1
+kind: ApiServiceManifest
+metadata:
+  name: defined-schedule-consents
+  serviceId: svc-pay-recurring-mandates
+  boundedContext: openfinance.definedschedule
+  domainKey: OPF
+  useCase: OF-08
+  ownerSquad: Recurring and Bulk Payments Squad
+spec:
+  lifecycle: active
+  securityProfile: FAPI-2.0-DPoP
+  contracts:
+    openapi:
+      specVersion: "3.1.0"
+      path: api/openapi/defined-schedule-consents-v1.yaml
+    asyncapi:
+      specVersion: "3.0.0"
+      path: api/asyncapi/defined-schedule-consents-v1.yaml
+      channels:
+        - evt.of.consent.v1
+        - evt.pay.mandate.v1
+        - evt.pay.payment.v1
+        - evt.pay.payment.failed.v1
+  guardrails:
+    lockedScheduleAtCreation: true
+    exactMinorUnitAmounts: true
+    anyCreditorAllowListEnforced: true
+    pessimisticAndOptimisticLocking: true
+    idempotencyTtlHours: 24
+    transactionalOutboxCloudEvents: true
+    lendingFamilyDependency: false

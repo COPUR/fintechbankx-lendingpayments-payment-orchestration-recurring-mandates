@@ -10,12 +10,14 @@ sourceSets {
         java {
             setSrcDirs(['src/main/java'])
             include 'com/enterprise/openfinance/recurringpayments/**'
+            include 'com/enterprise/openfinance/definedschedule/**'
         }
     }
     test {
         java {
             setSrcDirs(['src/test/java'])
             include 'com/enterprise/openfinance/recurringpayments/**'
+            include 'com/enterprise/openfinance/definedschedule/**'
         }
     }
 }
