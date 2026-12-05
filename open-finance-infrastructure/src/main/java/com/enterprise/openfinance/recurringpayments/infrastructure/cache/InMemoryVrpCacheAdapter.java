@@ -4,6 +4,7 @@ import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsent;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpPayment;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpCachePort;
 import com.enterprise.openfinance.recurringpayments.infrastructure.config.RecurringPaymentsCacheProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -12,6 +13,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
+@ConditionalOnProperty(name = "openfinance.recurringpayments.storage-mode", havingValue = "in-memory")
 public class InMemoryVrpCacheAdapter implements VrpCachePort {
 
     private final Map<String, CacheItem<VrpConsent>> consentCache = new ConcurrentHashMap<>();

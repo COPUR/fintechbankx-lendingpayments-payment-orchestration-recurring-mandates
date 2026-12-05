@@ -3,6 +3,7 @@ package com.enterprise.openfinance.recurringpayments.infrastructure.cache;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpIdempotencyRecord;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpIdempotencyPort;
 import com.enterprise.openfinance.recurringpayments.infrastructure.config.RecurringPaymentsCacheProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -11,6 +12,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
+@ConditionalOnProperty(name = "openfinance.recurringpayments.storage-mode", havingValue = "in-memory")
 public class InMemoryVrpIdempotencyAdapter implements VrpIdempotencyPort {
 
     private final Map<String, VrpIdempotencyRecord> records = new ConcurrentHashMap<>();
