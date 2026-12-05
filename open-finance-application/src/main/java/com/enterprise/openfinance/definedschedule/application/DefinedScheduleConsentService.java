@@ -279,9 +279,7 @@ public class DefinedScheduleConsentService implements DefinedScheduleConsentUseC
     })
     public PaymentExecutionResult executeScheduledInstalment(ExecuteScheduledInstalmentCommand command) {
         Instant now = Instant.now(clock);
-        LocalDate businessDate = command.executionDate() != null
-                ? command.executionDate()
-                : LocalDate.ofInstant(now, ZoneOffset.UTC);
+        LocalDate businessDate = LocalDate.ofInstant(now, ZoneOffset.UTC);
         String traceparent = normalizeOrGenerateTraceparent(command.traceparent());
         String effectiveMandateId = command.mandateId();
 
@@ -293,6 +291,7 @@ public class DefinedScheduleConsentService implements DefinedScheduleConsentUseC
                 command.creditorId(),
                 command.amountMinorUnits(),
                 command.currency(),
+                String.valueOf(command.executionDate()),
                 businessDate.toString(),
                 String.valueOf(effectiveMandateId)
         )));
@@ -323,6 +322,13 @@ public class DefinedScheduleConsentService implements DefinedScheduleConsentUseC
         }
 
         try {
+            if (command.executionDate() != null && !command.executionDate().equals(businessDate)) {
+                throw new ScheduleRuleViolationException(
+                        "outside_execution_window",
+                        "Requested executionDate " + command.executionDate()
+                                + " does not match authoritative server UTC date " + businessDate + "."
+                );
+            }
             MinorUnitAmount requestedAmount = new MinorUnitAmount(command.amountMinorUnits(), command.currency());
             LockedInstalment locked = consent.validateForExecution(
                     command.sequenceNumber(),

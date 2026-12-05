@@ -32,8 +32,10 @@ public class JpaDefinedScheduleIdempotencyAdapter implements DefinedScheduleIdem
 
     @Override
     public DefinedScheduleIdempotencyRecord save(DefinedScheduleIdempotencyRecord record) {
-        DefinedScheduleIdempotencyEntity entity = new DefinedScheduleIdempotencyEntity();
-        entity.setRecordId(record.tppId() + ":" + record.operation() + ":" + record.idempotencyKey());
+        String recordId = record.tppId() + ":" + record.operation() + ":" + record.idempotencyKey();
+        DefinedScheduleIdempotencyEntity entity = jpaRepository.findById(recordId)
+                .orElseGet(DefinedScheduleIdempotencyEntity::new);
+        entity.setRecordId(recordId);
         entity.setIdempotencyKey(record.idempotencyKey());
         entity.setTppId(record.tppId());
         entity.setOperation(record.operation());

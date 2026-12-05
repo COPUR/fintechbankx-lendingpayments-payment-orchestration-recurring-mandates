@@ -332,6 +332,32 @@ class DefinedScheduleControllerSecurityIT {
         assertThat(outboxJpaRepository.findAll())
                 .anyMatch(e -> DefinedScheduleEventPayloads.TOPIC_PAYMENT_FAILED.equals(e.getTopic()));
 
+        // 7b. Client-supplied future executionDate cannot bypass server Clock window on day 1 -> 422 outside_execution_window
+        String futureBypassPayload = """
+                {
+                  "sequenceNumber": 2,
+                  "creditorId": "CRED-UTIL",
+                  "amountMinorUnits": 50000,
+                  "currency": "AED",
+                  "executionDate": "%s"
+                }
+                """.formatted(TODAY.plusDays(30));
+        mockMvc.perform(post("/open-finance/v1/defined-schedule-consents/" + consentId + "/payments")
+                        .header("Authorization", "DPoP " + writeScopeToken)
+                        .header("DPoP", keyHolder.issueDpopProof("POST", payUrl, writeScopeToken, UUID.randomUUID().toString()))
+                        .header("X-FAPI-Interaction-ID", "ix-sec-8b")
+                        .header("Idempotency-Key", "idem-it-pay-early-bypass")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(futureBypassPayload))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("outside_execution_window"));
+
+        assertThat(paymentJpaRepository.findByConsentIdOrderByCreatedAtAsc(consentId))
+                .anySatisfy(p -> {
+                    assertThat(p.getStatus()).isEqualTo(InstalmentStatus.FAILED);
+                    assertThat(p.getFailureCode()).isEqualTo("outside_execution_window");
+                });
+
         // 8. Valid scheduled instalment execution #1 -> 201 + GET payment + GET consent + DELETE revoke
         String okPayPayload = """
                 {

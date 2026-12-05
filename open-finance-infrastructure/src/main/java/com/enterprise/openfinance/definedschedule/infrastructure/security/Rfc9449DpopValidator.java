@@ -39,6 +39,7 @@ public class Rfc9449DpopValidator {
     );
     private static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
     private static final Duration JTI_TTL = Duration.ofMinutes(5);
+    private static final int MAX_SEEN_JTIS = 10_000;
 
     private final Clock clock;
     private final ConcurrentHashMap<String, Instant> seenJtis = new ConcurrentHashMap<>();
@@ -107,12 +108,6 @@ public class Rfc9449DpopValidator {
             throw new DpopValidationException("dpop_iat_invalid", "DPoP iat is outside allowed freshness window.");
         }
 
-        String jti = getRequiredStringClaim(claims, "jti", "dpop_missing_jti");
-        evictExpiredJtis(now);
-        if (seenJtis.putIfAbsent(jti, now.plus(JTI_TTL)) != null) {
-            throw new DpopValidationException("dpop_replay_detected", "DPoP proof jti replay detected.");
-        }
-
         String expectedAth = sha256Base64Url(accessTokenValue);
         String actualAth = getRequiredStringClaim(claims, "ath", "dpop_missing_ath");
         if (!MessageDigest.isEqual(expectedAth.getBytes(StandardCharsets.UTF_8), actualAth.getBytes(StandardCharsets.UTF_8))) {
@@ -123,6 +118,15 @@ public class Rfc9449DpopValidator {
         String tokenJkt = extractTokenJkt(verifiedAccessJwt);
         if (!MessageDigest.isEqual(expectedJkt.getBytes(StandardCharsets.UTF_8), tokenJkt.getBytes(StandardCharsets.UTF_8))) {
             throw new DpopValidationException("dpop_cnf_jkt_mismatch", "Access token cnf.jkt does not match DPoP public JWK thumbprint.");
+        }
+
+        String jti = getRequiredStringClaim(claims, "jti", "dpop_missing_jti");
+        evictExpiredJtis(now);
+        if (seenJtis.size() >= MAX_SEEN_JTIS) {
+            throw new DpopValidationException("dpop_replay_cache_full", "DPoP replay cache capacity exceeded.");
+        }
+        if (seenJtis.putIfAbsent(jti, now.plus(JTI_TTL)) != null) {
+            throw new DpopValidationException("dpop_replay_detected", "DPoP proof jti replay detected.");
         }
     }
 

@@ -30,12 +30,14 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -125,9 +127,17 @@ class DefinedScheduleConsentServiceTest {
         assertThatThrownBy(() -> harness.service.getPayment(new GetDefinedSchedulePaymentQuery(res1.payment().paymentId(), "tpp-other", "ix-6")))
                 .isInstanceOf(ParticipantForbiddenException.class);
 
-        // Execute #2 -> consent transitions to COMPLETED
+        // Client-supplied future executionDate cannot bypass server Clock window on day 1
+        assertThatThrownBy(() -> harness.service.executeScheduledInstalment(new ExecuteScheduledInstalmentCommand(
+                consentId, "tpp-1", 2, "CRED-1", 50_000L, "AED", TODAY.plusDays(30), "mandate-opf-1", "idem-exec-early2", "ix-early2", null
+        ))).isInstanceOf(ScheduleRuleViolationException.class)
+                .extracting("errorCode")
+                .isEqualTo("outside_execution_window");
+
+        // Advance authoritative server Clock to dueDate of #2 -> consent transitions to COMPLETED
+        harness.setNow(NOW.plusSeconds(30L * 86_400L));
         PaymentExecutionResult res2 = harness.service.executeScheduledInstalment(new ExecuteScheduledInstalmentCommand(
-                consentId, "tpp-1", 2, "CRED-1", 50_000L, "AED", TODAY.plusDays(30), "mandate-opf-1", "idem-exec-ok2", "ix-7", null
+                consentId, "tpp-1", 2, "CRED-1", 50_000L, "AED", null, "mandate-opf-1", "idem-exec-ok2", "ix-7", null
         ));
         assertThat(res2.payment().status()).isEqualTo(InstalmentStatus.SETTLED);
         assertThat(harness.service.getConsent(new GetDefinedScheduleConsentQuery(consentId, "tpp-1", "ix-7"))
@@ -148,7 +158,12 @@ class DefinedScheduleConsentServiceTest {
         final Map<String, DefinedSchedulePayment> payments = new HashMap<>();
         final Map<String, DefinedScheduleIdempotencyRecord> idempotency = new HashMap<>();
         final List<DefinedScheduleOutboxEvent> outboxEvents = new ArrayList<>();
+        final AtomicReference<Instant> currentNow = new AtomicReference<>(NOW);
         final DefinedScheduleConsentService service;
+
+        void setNow(Instant nextNow) {
+            currentNow.set(nextNow);
+        }
 
         InMemoryHarness() {
             DefinedScheduleConsentRepositoryPort consentRepo = new DefinedScheduleConsentRepositoryPort() {
@@ -227,8 +242,24 @@ class DefinedScheduleConsentServiceTest {
                     throw new UnsupportedOperationException();
                 }
             };
+            Clock mutableClock = new Clock() {
+                @Override
+                public ZoneId getZone() {
+                    return ZoneOffset.UTC;
+                }
+
+                @Override
+                public Clock withZone(ZoneId zone) {
+                    return this;
+                }
+
+                @Override
+                public Instant instant() {
+                    return currentNow.get();
+                }
+            };
             this.service = new DefinedScheduleConsentService(
-                    consentRepo, paymentRepo, idemPort, outboxPort, serializer, Clock.fixed(NOW, ZoneOffset.UTC)
+                    consentRepo, paymentRepo, idemPort, outboxPort, serializer, mutableClock
             );
         }
     }
