@@ -11,6 +11,7 @@ import com.enterprise.openfinance.recurringpayments.domain.model.VrpCollectionRe
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsent;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentStatus;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpIdempotencyRecord;
+import com.enterprise.openfinance.recurringpayments.domain.model.VrpOutboxEvent;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpPayment;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpPaymentStatus;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpSettings;
@@ -18,6 +19,7 @@ import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpCachePort
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpConsentPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpIdempotencyPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpLockPort;
+import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpOutboxPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpPaymentPort;
 import com.enterprise.openfinance.recurringpayments.domain.query.GetVrpConsentQuery;
 import com.enterprise.openfinance.recurringpayments.domain.query.GetVrpPaymentQuery;
@@ -389,6 +391,70 @@ class RecurringPaymentServiceTest {
                 return false;
             }
         };
+    }
+
+    @Test
+    void shouldEnqueueOutboxEventsAndNormalizeTraceparent() {
+        List<VrpOutboxEvent> recorded = new ArrayList<>();
+        VrpOutboxPort outboxPort = new VrpOutboxPort() {
+            @Override
+            public VrpOutboxEvent enqueue(VrpOutboxEvent event) {
+                recorded.add(event);
+                return event;
+            }
+
+            @Override
+            public List<VrpOutboxEvent> findPendingBatch(int limit) {
+                return recorded;
+            }
+
+            @Override
+            public void markDispatched(String eventId) {
+            }
+
+            @Override
+            public void markFailed(String eventId, String lastError) {
+            }
+        };
+
+        RecurringPaymentService service = new RecurringPaymentService(
+                new TestConsentPort(),
+                new TestPaymentPort(),
+                new TestIdempotencyPort(),
+                new TestCachePort(),
+                new TestLockPort(),
+                outboxPort,
+                String::valueOf,
+                new VrpSettings(Duration.ofHours(24), Duration.ofSeconds(30)),
+                CLOCK
+        );
+
+        String validTraceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+        assertThat(RecurringPaymentService.normalizeOrGenerateTraceparent(" " + validTraceparent + " "))
+                .isEqualTo(validTraceparent);
+        assertThat(RecurringPaymentService.normalizeOrGenerateTraceparent("00-00000000000000000000000000000000-b7ad6b7169203331-01"))
+                .matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-01$");
+        assertThat(RecurringPaymentService.normalizeOrGenerateTraceparent("00-0af7651916cd43dd8448eb211c80319c-0000000000000000-01"))
+                .matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-01$");
+
+        VrpConsent consent = service.createConsent(new CreateVrpConsentCommand(
+                "TPP-001", "PSU-001", new BigDecimal("1000.00"), "AED",
+                Instant.parse("2099-01-01T00:00:00Z"), validTraceparent
+        ));
+        service.submitCollection(new SubmitVrpPaymentCommand(
+                "TPP-001", consent.consentId(), "IDEMP-OUTBOX", new BigDecimal("250.00"), "AED", "ix-pay"
+        ));
+        service.revokeConsent(new RevokeVrpConsentCommand(consent.consentId(), "TPP-001", "ix-rev", "User requested"));
+        service.revokeConsent(new RevokeVrpConsentCommand(consent.consentId(), "TPP-001", "ix-rev-2", "Idempotent revoke"));
+
+        assertThat(recorded).hasSize(5);
+        assertThat(recorded.get(0).topic()).isEqualTo(VrpEventPayloads.TOPIC_CONSENT);
+        assertThat(recorded.get(0).traceparent()).isEqualTo(validTraceparent);
+        assertThat(recorded.get(1).topic()).isEqualTo(VrpEventPayloads.TOPIC_MANDATE);
+        assertThat(recorded.get(2).topic()).isEqualTo(VrpEventPayloads.TOPIC_PAYMENT_ACCEPTED);
+        assertThat(recorded.get(2).traceparent()).matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-01$");
+        assertThat(recorded.get(3).topic()).isEqualTo(VrpEventPayloads.TOPIC_CONSENT);
+        assertThat(recorded.get(4).topic()).isEqualTo(VrpEventPayloads.TOPIC_MANDATE);
     }
 
     private static VrpConsent createConsent(RecurringPaymentService service) {

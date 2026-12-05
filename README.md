@@ -12,7 +12,8 @@ Bu repository, FinTechBankX DDD/EDA dönüşümünde **svc-pay-recurring-mandate
 
 | Service | Interface (REST / event / MCP) | Version | Exposure (public / partner / internal) | Spec (Swagger / OpenAPI / AsyncAPI / MCP) | ASP catalog |
 |---|---|---|---|---|---|
-| `svc-pay-recurring-mandates` (VRP) | REST (`OpenAPI 3.0.3`) | `0.1.0` | partner | [`api/openapi/recurring-mandates-service.yaml`](api/openapi/recurring-mandates-service.yaml) | Pending `PLT-76` automated ASP sync (`api-manifest.yaml`) |
+| `svc-pay-recurring-mandates` (VRP `OF-06`) | REST (`OpenAPI 3.0.3`) | `0.1.0` | partner | [`api/openapi/recurring-mandates-service.yaml`](api/openapi/recurring-mandates-service.yaml) | Registered locally in [`api-manifest.yaml`](api-manifest.yaml) |
+| `svc-pay-recurring-mandates` (VRP `OF-06`) | Event (`AsyncAPI 3.0.0` / CloudEvents 1.0) | `1.0.0` | internal | [`api/asyncapi/recurring-mandates-events-v1.yaml`](api/asyncapi/recurring-mandates-events-v1.yaml) | Registered locally in [`api-manifest.yaml`](api-manifest.yaml) |
 | `defined-schedule-consents` (`OF-08`) | REST (`OpenAPI 3.1.0`) | `1.0.0` | partner | [`api/openapi/defined-schedule-consents-v1.yaml`](api/openapi/defined-schedule-consents-v1.yaml) | Registered locally in [`api-manifest.yaml`](api-manifest.yaml) |
 | `defined-schedule-consents` (`OF-08`) | Event (`AsyncAPI 3.0.0` / CloudEvents 1.0) | `1.0.0` | internal | [`api/asyncapi/defined-schedule-consents-v1.yaml`](api/asyncapi/defined-schedule-consents-v1.yaml) | Registered locally in [`api-manifest.yaml`](api-manifest.yaml) |
 
@@ -35,9 +36,12 @@ Bu repository, FinTechBankX DDD/EDA dönüşümünde **svc-pay-recurring-mandate
 
 ### 4.2 Data (owner: data-architect)
 
-- **Current state:** JPA entities `ds_consents`, `ds_consent_creditors`, `ds_locked_instalments` (`@Version` + `@Lock(LockModeType.PESSIMISTIC_WRITE)`), `ds_payments` (retaining `SETTLED` and `FAILED` audit rows via `@Transactional(noRollbackFor = ...)`), `ds_idempotency` (24h SHA-256 canonical fingerprint), and `ds_outbox_events` emitting CloudEvents 1.0 (`ce_id`, `ce_type`, `ce_specversion="1.0"`, `ce_source`, `ce_time`, `traceparent`, `mandateid`).
+- **Current state:**
+  - `OF-08` (`definedschedule`): JPA entities `ds_consents`, `ds_consent_creditors`, `ds_locked_instalments` (`@Version` + `@Lock(LockModeType.PESSIMISTIC_WRITE)`), `ds_payments` (retaining `SETTLED` and `FAILED` audit rows via `@Transactional(noRollbackFor = ...)`), `ds_idempotency` (24h SHA-256 canonical fingerprint), and `ds_outbox_events`.
+  - `OF-06` VRP (`recurringpayments`, `OPF-32`): Flyway-migrated PostgreSQL tables (`vrp_consents` with `@Version` + `SELECT ... FOR UPDATE`, `vrp_payments`, `vrp_idempotency`, `vrp_outbox_events`) + Redis (`StringRedisTemplate` `SET NX PX` + Lua compare-and-delete distributed lock `RedisVrpLockAdapter`, fail-closed `SET NX` + PostgreSQL durable recovery `RedisVrpIdempotencyAdapter`, volatile fail-open read-through `RedisVrpCacheAdapter`, zero Redis Pub/Sub). `InMemory*` adapters remain disabled by default and gated strictly to explicit `openfinance.recurringpayments.storage-mode=in-memory`.
+  - Transactional outbox emitting CloudEvents 1.0 (`ce_id`, `ce_type`, `ce_specversion="1.0"`, `ce_source`, `ce_time`, `traceparent`, `mandateid`).
 - **Target vision:** Dedicated PostgreSQL schema ownership per bounded context with outbox Kafka CDC/relay and 24-month immutable audit retention.
-- **Gaps:** Production Flyway migration alignment stays coordinated with deployable-service wiring.
+- **Gaps:** Production Flyway migration unification across `ds_*` and `vrp_*` tables stays coordinated with deployable-service wiring.
 
 ### 4.3 Application (owner: application-architect)
 
@@ -61,7 +65,7 @@ Bu repository, FinTechBankX DDD/EDA dönüşümünde **svc-pay-recurring-mandate
   4. `OF-08-IDEM`: `Idempotency-Key` SHA-256 canonical fingerprint enforces 24h replay / `409 Conflict` parity.
 - **KPIs:** `>= 85%` JaCoCo line coverage across domain/application/infrastructure, `0` duplicate instalment settlements under concurrency, `100%` CloudEvents 1.0 AsyncAPI schema conformance, `0` FAPI/DPoP bypasses, `0` `gitleaks` / `CRITICAL` CVEs.
 - **Regulatory notes:** FAPI 2.0 / RFC 9449 DPoP sender-constrained tokens, CBUAE Open Finance multi-payment consent auditability, zero PII in telemetry keys.
-- **Requirements:** Kaneo `OPF-28` (`[OF-08]`).
+- **Requirements:** Kaneo `OPF-28` (`[OF-08]`), Kaneo `OPF-32` (`[OF-PROD]` VRP Postgres/Redis productionisation).
 - **Business-depth rating:** `4 / 5` — reviewed `2026-12-05 Europe/Istanbul` (`OPF-28`).
 
 

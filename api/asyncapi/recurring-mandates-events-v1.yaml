@@ -1,0 +1,241 @@
+asyncapi: 3.0.0
+id: urn:com:fintechbankx:openfinance:recurring-mandates
+info:
+  title: Open Finance Variable Recurring Payment (VRP) Mandate Events (OF-06)
+  version: 1.0.0
+  description: >
+    Transactional outbox CloudEvents 1.0 contracts for OPF-32 VRP payment consents,
+    mandate lifecycle transitions, and accepted recurring payments inside the Open Finance bounded context.
+defaultContentType: application/json
+channels:
+  evt.of.consent.v1:
+    address: evt.of.consent.v1
+    description: Consent lifecycle telemetry for VRP consents.
+    messages:
+      VrpConsentLifecycleEvent:
+        $ref: "#/components/messages/VrpConsentLifecycleEvent"
+  evt.pay.mandate.v1:
+    address: evt.pay.mandate.v1
+    description: Mandate activation and revocation lifecycle events.
+    messages:
+      VrpMandateEvent:
+        $ref: "#/components/messages/VrpMandateEvent"
+  evt.pay.payment.v1:
+    address: evt.pay.payment.v1
+    description: Accepted VRP payment collection facts.
+    messages:
+      VrpPaymentAcceptedEvent:
+        $ref: "#/components/messages/VrpPaymentAcceptedEvent"
+operations:
+  publishVrpConsentLifecycleEvent:
+    action: send
+    channel:
+      $ref: "#/channels/evt.of.consent.v1"
+  publishVrpMandateEvent:
+    action: send
+    channel:
+      $ref: "#/channels/evt.pay.mandate.v1"
+  publishVrpPaymentAcceptedEvent:
+    action: send
+    channel:
+      $ref: "#/channels/evt.pay.payment.v1"
+components:
+  schemas:
+    CloudEventHeaders:
+      type: object
+      additionalProperties: false
+      required:
+        - ce_id
+        - ce_type
+        - ce_specversion
+        - ce_source
+        - ce_time
+        - traceparent
+      properties:
+        ce_id:
+          type: string
+          minLength: 4
+        ce_type:
+          type: string
+          enum:
+            - evt.of.consent.v1
+            - evt.pay.mandate.v1
+            - evt.pay.payment.v1
+        ce_specversion:
+          type: string
+          const: "1.0"
+        ce_source:
+          type: string
+          const: "/open-finance/vrp-consents"
+        ce_time:
+          type: string
+          format: date-time
+        traceparent:
+          type: string
+          pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+        mandateid:
+          type: string
+          minLength: 1
+    VrpConsentLifecyclePayload:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - consentId
+        - tppId
+        - psuId
+        - mandateId
+        - status
+        - maxAmount
+        - currency
+        - occurredAt
+      properties:
+        eventType:
+          type: string
+          enum:
+            - VRP_CONSENT_AUTHORISED
+            - VRP_CONSENT_REVOKED
+        consentId:
+          type: string
+          minLength: 4
+        tppId:
+          type: string
+          minLength: 1
+        psuId:
+          type: string
+          minLength: 1
+        mandateId:
+          type: string
+          minLength: 4
+        status:
+          type: string
+          enum:
+            - AUTHORISED
+            - REVOKED
+        maxAmount:
+          type: string
+          pattern: "^\\d+(\\.\\d{1,4})?$"
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        reason:
+          type:
+            - string
+            - "null"
+        occurredAt:
+          type: string
+          format: date-time
+    VrpMandatePayload:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - consentId
+        - tppId
+        - mandateId
+        - status
+        - currency
+        - maxAmount
+        - occurredAt
+      properties:
+        eventType:
+          type: string
+          enum:
+            - VRP_MANDATE_ACTIVE
+            - VRP_MANDATE_REVOKED
+        consentId:
+          type: string
+          minLength: 4
+        tppId:
+          type: string
+          minLength: 1
+        mandateId:
+          type: string
+          minLength: 4
+        status:
+          type: string
+          enum:
+            - AUTHORISED
+            - REVOKED
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        maxAmount:
+          type: string
+          pattern: "^\\d+(\\.\\d{1,4})?$"
+        occurredAt:
+          type: string
+          format: date-time
+    VrpPaymentAcceptedPayload:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - paymentId
+        - consentId
+        - tppId
+        - mandateId
+        - amount
+        - currency
+        - periodKey
+        - status
+        - occurredAt
+      properties:
+        eventType:
+          type: string
+          const: "VRP_PAYMENT_ACCEPTED"
+        paymentId:
+          type: string
+          minLength: 4
+        consentId:
+          type: string
+          minLength: 4
+        tppId:
+          type: string
+          minLength: 1
+        mandateId:
+          type: string
+          minLength: 4
+        amount:
+          type: string
+          pattern: "^\\d+(\\.\\d{1,4})?$"
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        periodKey:
+          type: string
+          pattern: "^\\d{4}-\\d{2}$"
+        status:
+          type: string
+          const: "ACCEPTED"
+        occurredAt:
+          type: string
+          format: date-time
+  messages:
+    VrpConsentLifecycleEvent:
+      name: VrpConsentLifecycleEvent
+      title: VRP Consent Lifecycle Event
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/CloudEventHeaders"
+      payload:
+        $ref: "#/components/schemas/VrpConsentLifecyclePayload"
+    VrpMandateEvent:
+      name: VrpMandateEvent
+      title: VRP Mandate Lifecycle Event
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/CloudEventHeaders"
+      payload:
+        $ref: "#/components/schemas/VrpMandatePayload"
+    VrpPaymentAcceptedEvent:
+      name: VrpPaymentAcceptedEvent
+      title: VRP Payment Accepted Event
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/CloudEventHeaders"
+      payload:
+        $ref: "#/components/schemas/VrpPaymentAcceptedPayload"

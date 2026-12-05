@@ -1,5 +1,8 @@
 package com.enterprise.openfinance.recurringpayments.application;
 
+import com.enterprise.openfinance.recurringpayments.application.VrpEventPayloads.ConsentLifecyclePayload;
+import com.enterprise.openfinance.recurringpayments.application.VrpEventPayloads.MandatePayload;
+import com.enterprise.openfinance.recurringpayments.application.VrpEventPayloads.PaymentAcceptedPayload;
 import com.enterprise.openfinance.recurringpayments.domain.command.CreateVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.RevokeVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaymentCommand;
@@ -11,6 +14,7 @@ import com.enterprise.openfinance.recurringpayments.domain.model.VrpCollectionRe
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsent;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentStatus;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpIdempotencyRecord;
+import com.enterprise.openfinance.recurringpayments.domain.model.VrpOutboxEvent;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpPayment;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpPaymentStatus;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpSettings;
@@ -19,28 +23,41 @@ import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpCachePort
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpConsentPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpIdempotencyPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpLockPort;
+import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpOutboxPort;
+import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpPayloadSerializerPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpPaymentPort;
 import com.enterprise.openfinance.recurringpayments.domain.query.GetVrpConsentQuery;
 import com.enterprise.openfinance.recurringpayments.domain.query.GetVrpPaymentQuery;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.YearMonth;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 @Transactional(readOnly = true)
 public class RecurringPaymentService implements RecurringPaymentUseCase {
+
+    private static final Pattern W3C_TRACEPARENT = Pattern.compile("^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$");
+    private static final String ALL_ZERO_TRACE = "00000000000000000000000000000000";
+    private static final String ALL_ZERO_SPAN = "0000000000000000";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final VrpConsentPort consentPort;
     private final VrpPaymentPort paymentPort;
     private final VrpIdempotencyPort idempotencyPort;
     private final VrpCachePort cachePort;
     private final VrpLockPort lockPort;
+    private final VrpOutboxPort outboxPort;
+    private final VrpPayloadSerializerPort serializer;
     private final VrpSettings settings;
     private final Clock clock;
 
@@ -51,11 +68,27 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                                    VrpLockPort lockPort,
                                    VrpSettings settings,
                                    Clock clock) {
+        this(consentPort, paymentPort, idempotencyPort, cachePort, lockPort,
+                VrpOutboxPort.noOp(), String::valueOf, settings, clock);
+    }
+
+    @Autowired
+    public RecurringPaymentService(VrpConsentPort consentPort,
+                                   VrpPaymentPort paymentPort,
+                                   VrpIdempotencyPort idempotencyPort,
+                                   VrpCachePort cachePort,
+                                   VrpLockPort lockPort,
+                                   VrpOutboxPort outboxPort,
+                                   VrpPayloadSerializerPort serializer,
+                                   VrpSettings settings,
+                                   Clock clock) {
         this.consentPort = consentPort;
         this.paymentPort = paymentPort;
         this.idempotencyPort = idempotencyPort;
         this.cachePort = cachePort;
         this.lockPort = lockPort;
+        this.outboxPort = outboxPort;
+        this.serializer = serializer;
         this.settings = settings;
         this.clock = clock;
     }
@@ -76,6 +109,9 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
 
         VrpConsent saved = consentPort.save(consent);
         Instant now = Instant.now(clock);
+        String traceparent = normalizeOrGenerateTraceparent(command.interactionId());
+        enqueueConsentLifecycle("VRP_CONSENT_AUTHORISED", saved, null, traceparent, now);
+        enqueueMandateLifecycle("VRP_MANDATE_ACTIVE", saved, traceparent, now);
         cachePort.putConsent(consentCacheKey(saved.consentId(), saved.tppId()), saved, now.plus(settings.cacheTtl()));
         return saved;
     }
@@ -104,12 +140,18 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Consent not found"));
         ensureTppAccess(consent, command.tppId());
 
-        VrpConsent revoked = consent.isRevoked() ? consent : consent.revoke(Instant.now(clock));
+        Instant now = Instant.now(clock);
+        VrpConsent revoked = consent.isRevoked() ? consent : consent.revoke(now);
         consentPort.save(revoked);
+        if (!consent.isRevoked()) {
+            String traceparent = normalizeOrGenerateTraceparent(command.interactionId());
+            enqueueConsentLifecycle("VRP_CONSENT_REVOKED", revoked, command.reason(), traceparent, now);
+            enqueueMandateLifecycle("VRP_MANDATE_REVOKED", revoked, traceparent, now);
+        }
         cachePort.putConsent(
                 consentCacheKey(revoked.consentId(), revoked.tppId()),
                 revoked,
-                Instant.now(clock).plus(settings.cacheTtl())
+                now.plus(settings.cacheTtl())
         );
     }
 
@@ -191,6 +233,7 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                 now.plus(settings.idempotencyTtl())
         );
         idempotencyPort.save(record);
+        enqueuePaymentAccepted(saved, normalizeOrGenerateTraceparent(command.interactionId()), now);
 
         cachePort.putPayment(paymentCacheKey(saved.paymentId(), saved.tppId()), saved, now.plus(settings.cacheTtl()));
 
@@ -258,5 +301,130 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
 
     private static String paymentCacheKey(String paymentId, String tppId) {
         return "payment:" + paymentId + ':' + tppId;
+    }
+
+    private void enqueueConsentLifecycle(String eventType,
+                                         VrpConsent consent,
+                                         String reason,
+                                         String traceparent,
+                                         Instant now) {
+        ConsentLifecyclePayload payload = new ConsentLifecyclePayload(
+                eventType,
+                consent.consentId(),
+                consent.tppId(),
+                consent.psuId(),
+                consent.consentId(),
+                consent.status().name(),
+                consent.maxAmount().toPlainString(),
+                consent.currency(),
+                reason,
+                now.toString()
+        );
+        outboxPort.enqueue(new VrpOutboxEvent(
+                "evt-" + UUID.randomUUID(),
+                VrpEventPayloads.TOPIC_CONSENT,
+                VrpEventPayloads.TOPIC_CONSENT,
+                consent.consentId(),
+                consent.consentId(),
+                serializer.toJson(payload),
+                VrpEventPayloads.CE_SOURCE,
+                traceparent,
+                consent.consentId(),
+                now,
+                "PENDING",
+                0,
+                null
+        ));
+    }
+
+    private void enqueueMandateLifecycle(String eventType,
+                                         VrpConsent consent,
+                                         String traceparent,
+                                         Instant now) {
+        MandatePayload payload = new MandatePayload(
+                eventType,
+                consent.consentId(),
+                consent.tppId(),
+                consent.consentId(),
+                consent.status().name(),
+                consent.currency(),
+                consent.maxAmount().toPlainString(),
+                now.toString()
+        );
+        outboxPort.enqueue(new VrpOutboxEvent(
+                "evt-" + UUID.randomUUID(),
+                VrpEventPayloads.TOPIC_MANDATE,
+                VrpEventPayloads.TOPIC_MANDATE,
+                consent.consentId(),
+                consent.consentId(),
+                serializer.toJson(payload),
+                VrpEventPayloads.CE_SOURCE,
+                traceparent,
+                consent.consentId(),
+                now,
+                "PENDING",
+                0,
+                null
+        ));
+    }
+
+    private void enqueuePaymentAccepted(VrpPayment payment, String traceparent, Instant now) {
+        PaymentAcceptedPayload payload = new PaymentAcceptedPayload(
+                "VRP_PAYMENT_ACCEPTED",
+                payment.paymentId(),
+                payment.consentId(),
+                payment.tppId(),
+                payment.consentId(),
+                payment.amount().toPlainString(),
+                payment.currency(),
+                payment.periodKey(),
+                payment.status().name(),
+                now.toString()
+        );
+        outboxPort.enqueue(new VrpOutboxEvent(
+                "evt-" + UUID.randomUUID(),
+                VrpEventPayloads.TOPIC_PAYMENT_ACCEPTED,
+                VrpEventPayloads.TOPIC_PAYMENT_ACCEPTED,
+                payment.consentId(),
+                payment.paymentId(),
+                serializer.toJson(payload),
+                VrpEventPayloads.CE_SOURCE,
+                traceparent,
+                payment.consentId(),
+                now,
+                "PENDING",
+                0,
+                null
+        ));
+    }
+
+    static String normalizeOrGenerateTraceparent(String candidate) {
+        if (candidate != null) {
+            String trimmed = candidate.trim().toLowerCase();
+            if (W3C_TRACEPARENT.matcher(trimmed).matches()) {
+                String[] parts = trimmed.split("-");
+                if (!ALL_ZERO_TRACE.equals(parts[1]) && !ALL_ZERO_SPAN.equals(parts[2])) {
+                    return trimmed;
+                }
+            }
+        }
+        byte[] traceBytes = new byte[16];
+        byte[] spanBytes = new byte[8];
+        do {
+            SECURE_RANDOM.nextBytes(traceBytes);
+        } while (isAllZeros(traceBytes));
+        do {
+            SECURE_RANDOM.nextBytes(spanBytes);
+        } while (isAllZeros(spanBytes));
+        return "00-" + HexFormat.of().formatHex(traceBytes) + "-" + HexFormat.of().formatHex(spanBytes) + "-01";
+    }
+
+    private static boolean isAllZeros(byte[] bytes) {
+        for (byte b : bytes) {
+            if (b != 0) {
+                return false;
+            }
+        }
+        return true;
     }
 }

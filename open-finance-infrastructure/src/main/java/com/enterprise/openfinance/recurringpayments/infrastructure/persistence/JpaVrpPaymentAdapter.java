@@ -1,0 +1,77 @@
+package com.enterprise.openfinance.recurringpayments.infrastructure.persistence;
+
+import com.enterprise.openfinance.recurringpayments.domain.model.VrpPayment;
+import com.enterprise.openfinance.recurringpayments.domain.model.VrpPaymentStatus;
+import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpPaymentPort;
+import com.enterprise.openfinance.recurringpayments.infrastructure.persistence.entity.VrpPaymentEntity;
+import com.enterprise.openfinance.recurringpayments.infrastructure.persistence.repository.VrpConsentJpaRepository;
+import com.enterprise.openfinance.recurringpayments.infrastructure.persistence.repository.VrpPaymentJpaRepository;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Primary;
+import org.springframework.stereotype.Repository;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+
+@Repository
+@Primary
+@ConditionalOnProperty(name = "openfinance.recurringpayments.storage-mode", havingValue = "postgres-redis", matchIfMissing = true)
+public class JpaVrpPaymentAdapter implements VrpPaymentPort {
+
+    private final VrpPaymentJpaRepository paymentJpaRepository;
+    private final VrpConsentJpaRepository consentJpaRepository;
+
+    public JpaVrpPaymentAdapter(
+            VrpPaymentJpaRepository paymentJpaRepository,
+            VrpConsentJpaRepository consentJpaRepository
+    ) {
+        this.paymentJpaRepository = paymentJpaRepository;
+        this.consentJpaRepository = consentJpaRepository;
+    }
+
+    @Override
+    public VrpPayment save(VrpPayment payment) {
+        VrpPaymentEntity entity = new VrpPaymentEntity();
+        entity.setPaymentId(payment.paymentId());
+        entity.setConsentId(payment.consentId());
+        entity.setTppId(payment.tppId());
+        entity.setIdempotencyKey(payment.idempotencyKey());
+        entity.setAmount(payment.amount());
+        entity.setCurrency(payment.currency());
+        entity.setPeriodKey(payment.periodKey());
+        entity.setStatus(payment.status());
+        entity.setCreatedAt(payment.createdAt());
+        return toDomain(paymentJpaRepository.saveAndFlush(entity));
+    }
+
+    @Override
+    public Optional<VrpPayment> findById(String paymentId) {
+        return paymentJpaRepository.findById(paymentId).map(JpaVrpPaymentAdapter::toDomain);
+    }
+
+    @Override
+    public BigDecimal sumAcceptedAmountByConsentAndPeriod(String consentId, String periodKey) {
+        // Acquire DB row lock on consent inside the transaction to close any READ_COMMITTED window after Redis unlock.
+        consentJpaRepository.findByIdForUpdate(consentId);
+        BigDecimal sum = paymentJpaRepository.sumAmountByConsentIdAndPeriodKeyAndStatus(
+                consentId,
+                periodKey,
+                VrpPaymentStatus.ACCEPTED
+        );
+        return sum != null ? sum : BigDecimal.ZERO;
+    }
+
+    private static VrpPayment toDomain(VrpPaymentEntity entity) {
+        return new VrpPayment(
+                entity.getPaymentId(),
+                entity.getConsentId(),
+                entity.getTppId(),
+                entity.getIdempotencyKey(),
+                entity.getAmount(),
+                entity.getCurrency(),
+                entity.getPeriodKey(),
+                entity.getStatus(),
+                entity.getCreatedAt()
+        );
+    }
+}

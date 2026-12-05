@@ -2,6 +2,7 @@ package com.enterprise.openfinance.recurringpayments.infrastructure.persistence;
 
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsent;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpConsentPort;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
+@ConditionalOnProperty(name = "openfinance.recurringpayments.storage-mode", havingValue = "in-memory")
 public class InMemoryVrpConsentAdapter implements VrpConsentPort {
 
     private final Map<String, VrpConsent> data = new ConcurrentHashMap<>();

@@ -39,7 +39,10 @@ import static org.hamcrest.Matchers.equalTo;
 @SpringBootTest(
         classes = RecurringPaymentUatTest.TestApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.autoconfigure.exclude=org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration"
+        properties = {
+                "spring.autoconfigure.exclude=org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration",
+                "openfinance.recurringpayments.storage-mode=in-memory"
+        }
 )
 class RecurringPaymentUatTest {
 
