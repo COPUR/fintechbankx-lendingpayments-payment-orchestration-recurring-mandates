@@ -5,6 +5,7 @@ info:
   description: API for variable recurring payment mandate lifecycle and execution.
 servers:
   - url: https://api.example.com/open-finance/v1
+  - url: https://api.openfinance.internal/open-finance/v1/vrp
 paths:
   /payment-consents:
     post:
@@ -50,6 +51,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConsentResponse'
+    delete:
+      summary: Revoke recurring mandate consent
+      operationId: revokeRecurringConsent
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - name: consentId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: reason
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Consent revoked
+        '404':
+          description: Consent not found
   /payments:
     post:
       summary: Execute recurring payment under mandate

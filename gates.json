@@ -1,0 +1,15 @@
+{
+  "_doc": "Release gates per family for score.py. true = met, false = not met, null = unknown (treated as not met). Snapshot 5 Dec 2026 ~14:00 Asia/Dubai from test-status-report.md and watch-state.json dependabot_seen (critical alerts last seen 11:58; may include alerts fixed since). The Orchestrator must refresh this file from CI on every run.",
+  "opf":   {"ci_green": true,  "coverage_85": true,  "no_critical_dependabot": true,
+            "evidence": "MVP repos consent-auth-service, retail-data-personal-financial, initiation-settlement, recurring-mandates, payee-verification: CI green, JaCoCo gate >=85%, 0 critical alerts seen"},
+  "cbdc":  {"ci_green": true,  "coverage_85": false, "no_critical_dependabot": false,
+            "evidence": "enterprise-loan-management-system: CI green, no coverage gate, 16 critical alerts seen"},
+  "lend":  {"ci_green": true,  "coverage_85": false, "no_critical_dependabot": false,
+            "evidence": "loan-lifecycle-core gate >=85%; enhanced-loan-management one module gated at 83%; enhanced-loan-management 2 critical alerts seen"},
+  "evpnc": {"ci_green": null,  "coverage_85": false, "no_critical_dependabot": true,
+            "evidence": "Consent registry/decision CI not confirmed; most EV_PNC repos have no coverage gate (invoicing >=85%); 0 critical alerts seen"},
+  "den":   {"ci_green": null,  "coverage_85": false, "no_critical_dependabot": false,
+            "evidence": "den-* measured 96-99% but daily-ev-news-agent has no gate (DEN-53 To Do); den-voice-synth PR #1 open; den-media-renderer 5 critical alerts seen"},
+  "msf":   {"ci_green": true,  "coverage_85": true,  "no_critical_dependabot": true,
+            "evidence": "MasruFi_Framework: CI green, gate >=86%, 0 critical alerts seen; MSF-J1 code is in PR #3 (not merged)"}
+}

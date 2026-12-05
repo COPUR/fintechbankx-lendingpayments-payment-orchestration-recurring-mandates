@@ -1,6 +1,9 @@
 .gradle/
 build/
 **/build/
+**/target/
+target/
+reports/
 **/bin/main/
 *.class
 *.iml
