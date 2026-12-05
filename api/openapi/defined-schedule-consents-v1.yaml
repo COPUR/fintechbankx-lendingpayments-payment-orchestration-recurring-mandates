@@ -1,0 +1,681 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Open Finance Defined-Schedule Payment Consents API (OF-08)
+  version: 1.0.0
+  license:
+    name: MIT
+    identifier: MIT
+  summary: Defined-schedule multi-payment consents with locked instalment dates, exact minor-unit amounts, any creditor allow-list, and RFC 9449 DPoP enforcement.
+  description: >
+    Contract-first OpenAPI 3.1 specification for OPF-28 ([OF-08]) inside the Open Finance bounded context.
+    Dates and exact minor-unit instalment amounts are locked at consent creation for any allow-listed creditor,
+    enforcing single-window execution, pessimistic/optimistic concurrency protection, FAPI 2.0 DPoP + JWT scopes,
+    24-hour idempotency fingerprints, and transactional CloudEvents 1.0 outbox telemetry.
+servers:
+  - url: https://api.openfinance.internal/open-finance/v1
+    description: Internal Open Finance gateway
+tags:
+  - name: DefinedScheduleConsents
+    description: Create, authorise, inspect, and revoke defined-schedule payment consents.
+  - name: DefinedSchedulePayments
+    description: Execute locked scheduled instalments and query execution state.
+security:
+  - DPoPAuth: []
+components:
+  securitySchemes:
+    DPoPAuth:
+      type: http
+      scheme: DPoP
+      bearerFormat: JWT
+      description: RFC 9449 sender-constrained JWT access token bound via cnf.jkt and DPoP proof header.
+  parameters:
+    InteractionId:
+      name: X-FAPI-Interaction-ID
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    DpopProof:
+      name: DPoP
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 20
+        maxLength: 8192
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      schema:
+        type: string
+        pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    ConsentIdParam:
+      name: consentId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 4
+        maxLength: 128
+    PaymentIdParam:
+      name: paymentId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 4
+        maxLength: 128
+  schemas:
+    CreditorPayeeDto:
+      type: object
+      additionalProperties: false
+      required: [creditorId, schemeName, identification, name]
+      properties:
+        creditorId:
+          type: string
+          minLength: 2
+          maxLength: 64
+        schemeName:
+          type: string
+          minLength: 2
+          maxLength: 64
+        identification:
+          type: string
+          minLength: 3
+          maxLength: 128
+        name:
+          type: string
+          minLength: 1
+          maxLength: 140
+    LockedInstalmentInputDto:
+      type: object
+      additionalProperties: false
+      required: [sequenceNumber, dueDate, amountMinorUnits, creditorId]
+      properties:
+        sequenceNumber:
+          type: integer
+          minimum: 1
+          maximum: 360
+        dueDate:
+          type: string
+          format: date
+        amountMinorUnits:
+          type: integer
+          format: int64
+          minimum: 1
+        creditorId:
+          type: string
+          minLength: 2
+          maxLength: 64
+    CreateDefinedScheduleConsentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - psuId
+        - currency
+        - maxPaymentAmountMinorUnits
+        - maxTotalAmountMinorUnits
+        - maxPaymentCount
+        - allowedCreditors
+        - schedule
+        - expiresAt
+      properties:
+        psuId:
+          type: string
+          minLength: 2
+          maxLength: 128
+        mandateId:
+          type: ["string", "null"]
+          maxLength: 128
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        maxPaymentAmountMinorUnits:
+          type: integer
+          format: int64
+          minimum: 1
+        maxTotalAmountMinorUnits:
+          type: integer
+          format: int64
+          minimum: 1
+        maxPaymentCount:
+          type: integer
+          minimum: 1
+          maximum: 360
+        executionWindowDaysBefore:
+          type: integer
+          minimum: 0
+          maximum: 14
+          default: 0
+        executionWindowDaysAfter:
+          type: integer
+          minimum: 0
+          maximum: 14
+          default: 0
+        allowedCreditors:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CreditorPayeeDto"
+        schedule:
+          type: array
+          minItems: 1
+          maxItems: 360
+          items:
+            $ref: "#/components/schemas/LockedInstalmentInputDto"
+        expiresAt:
+          type: string
+          format: date-time
+    AuthoriseDefinedScheduleConsentRequest:
+      type: object
+      additionalProperties: false
+      required: [psuAuthReference]
+      properties:
+        psuAuthReference:
+          type: string
+          minLength: 4
+          maxLength: 128
+    RevokeDefinedScheduleConsentRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 2
+          maxLength: 256
+    ExecuteScheduledInstalmentRequest:
+      type: object
+      additionalProperties: false
+      required: [sequenceNumber, creditorId, amountMinorUnits, currency]
+      properties:
+        sequenceNumber:
+          type: integer
+          minimum: 1
+          maximum: 360
+        creditorId:
+          type: string
+          minLength: 2
+          maxLength: 64
+        amountMinorUnits:
+          type: integer
+          format: int64
+          minimum: 1
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        executionDate:
+          type: ["string", "null"]
+          format: date
+        mandateId:
+          type: ["string", "null"]
+          maxLength: 128
+    LockedInstalmentView:
+      type: object
+      additionalProperties: false
+      required: [instalmentId, sequenceNumber, dueDate, amountMinorUnits, currency, creditorId, status]
+      properties:
+        instalmentId:
+          type: string
+        sequenceNumber:
+          type: integer
+        dueDate:
+          type: string
+          format: date
+        amountMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        creditorId:
+          type: string
+        status:
+          type: string
+          enum: [SCHEDULED, PROCESSING, SETTLED, FAILED, CANCELLED]
+        paymentId:
+          type: ["string", "null"]
+        executedAt:
+          type: ["string", "null"]
+          format: date-time
+        failureReason:
+          type: ["string", "null"]
+    DefinedScheduleConsentResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - consentId
+        - tppId
+        - psuId
+        - status
+        - currency
+        - maxPaymentAmountMinorUnits
+        - maxTotalAmountMinorUnits
+        - maxPaymentCount
+        - executionWindowDaysBefore
+        - executionWindowDaysAfter
+        - allowedCreditors
+        - schedule
+        - expiresAt
+        - createdAt
+        - version
+        - idempotentReplay
+      properties:
+        consentId:
+          type: string
+        tppId:
+          type: string
+        psuId:
+          type: string
+        mandateId:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [AWAITING_AUTHORISATION, AUTHORISED, COMPLETED, REVOKED, EXPIRED, REJECTED]
+        currency:
+          type: string
+        maxPaymentAmountMinorUnits:
+          type: integer
+          format: int64
+        maxTotalAmountMinorUnits:
+          type: integer
+          format: int64
+        maxPaymentCount:
+          type: integer
+        executionWindowDaysBefore:
+          type: integer
+        executionWindowDaysAfter:
+          type: integer
+        allowedCreditors:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditorPayeeDto"
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/LockedInstalmentView"
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        authorisedAt:
+          type: ["string", "null"]
+          format: date-time
+        revokedAt:
+          type: ["string", "null"]
+          format: date-time
+        revocationReason:
+          type: ["string", "null"]
+        version:
+          type: integer
+          format: int64
+        idempotentReplay:
+          type: boolean
+    DefinedSchedulePaymentResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - paymentId
+        - consentId
+        - sequenceNumber
+        - tppId
+        - psuId
+        - creditorId
+        - amountMinorUnits
+        - currency
+        - dueDate
+        - status
+        - createdAt
+        - idempotentReplay
+      properties:
+        paymentId:
+          type: string
+        consentId:
+          type: string
+        sequenceNumber:
+          type: integer
+        tppId:
+          type: string
+        psuId:
+          type: string
+        creditorId:
+          type: string
+        amountMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [SETTLED, FAILED]
+        mandateId:
+          type: ["string", "null"]
+        failureCode:
+          type: ["string", "null"]
+        failureReason:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        idempotentReplay:
+          type: boolean
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [code, message, interactionId, timestamp]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        interactionId:
+          type: ["string", "null"]
+        timestamp:
+          type: string
+          format: date-time
+paths:
+  /defined-schedule-consents:
+    post:
+      tags: [DefinedScheduleConsents]
+      operationId: createDefinedScheduleConsent
+      summary: Create a defined-schedule payment consent with locked future dates and minor-unit amounts.
+      parameters:
+        - $ref: "#/components/parameters/InteractionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/DpopProof"
+        - $ref: "#/components/parameters/Traceparent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDefinedScheduleConsentRequest"
+      responses:
+        "201":
+          description: Defined-schedule consent created in AWAITING_AUTHORISATION status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinedScheduleConsentResponse"
+        "200":
+          description: Idempotent replay of previously created consent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinedScheduleConsentResponse"
+        "400":
+          description: Validation error or unknown payload field.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid JWT / RFC 9449 DPoP proof.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Insufficient JWT scope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Idempotency-Key conflict with different request fingerprint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Schedule invariant violation (past dates, non-ascending schedule, unallowlisted creditor, or cap exceeded).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /defined-schedule-consents/{consentId}/authorise:
+    post:
+      tags: [DefinedScheduleConsents]
+      operationId: authoriseDefinedScheduleConsent
+      summary: Authorise a defined-schedule consent after PSU confirmation.
+      parameters:
+        - $ref: "#/components/parameters/ConsentIdParam"
+        - $ref: "#/components/parameters/InteractionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/DpopProof"
+        - $ref: "#/components/parameters/Traceparent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthoriseDefinedScheduleConsentRequest"
+      responses:
+        "200":
+          description: Consent authorised (or idempotent replay).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinedScheduleConsentResponse"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden participant or insufficient scope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Consent not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Idempotency conflict or optimistic locking conflict.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /defined-schedule-consents/{consentId}:
+    get:
+      tags: [DefinedScheduleConsents]
+      operationId: getDefinedScheduleConsent
+      summary: Retrieve defined-schedule consent and locked instalment ledger.
+      parameters:
+        - $ref: "#/components/parameters/ConsentIdParam"
+        - $ref: "#/components/parameters/InteractionId"
+        - $ref: "#/components/parameters/DpopProof"
+      responses:
+        "200":
+          description: Consent state returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinedScheduleConsentResponse"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden participant or insufficient scope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Consent not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags: [DefinedScheduleConsents]
+      operationId: revokeDefinedScheduleConsent
+      summary: Revoke a defined-schedule consent and cancel pending future instalments.
+      parameters:
+        - $ref: "#/components/parameters/ConsentIdParam"
+        - $ref: "#/components/parameters/InteractionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/DpopProof"
+        - $ref: "#/components/parameters/Traceparent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevokeDefinedScheduleConsentRequest"
+      responses:
+        "200":
+          description: Consent revoked (or idempotent replay).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinedScheduleConsentResponse"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden participant or insufficient scope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Consent not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Idempotency conflict or optimistic locking conflict.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /defined-schedule-consents/{consentId}/payments:
+    post:
+      tags: [DefinedSchedulePayments]
+      operationId: executeScheduledInstalment
+      summary: Execute a locked scheduled instalment inside its permitted date window with concurrency locking.
+      parameters:
+        - $ref: "#/components/parameters/ConsentIdParam"
+        - $ref: "#/components/parameters/InteractionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/DpopProof"
+        - $ref: "#/components/parameters/Traceparent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecuteScheduledInstalmentRequest"
+      responses:
+        "201":
+          description: Scheduled instalment settled and outbox event recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinedSchedulePaymentResponse"
+        "200":
+          description: Idempotent replay of previously settled instalment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinedSchedulePaymentResponse"
+        "400":
+          description: Malformed request or unknown property.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Consent participant mismatch, revoked/expired consent, or insufficient scope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Consent or sequence number not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Idempotency conflict or duplicate/concurrent instalment execution detected.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Schedule rule violation (wrong amount/currency, unallowlisted creditor, or outside execution window); failure audit row persisted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /defined-schedule-payments/{paymentId}:
+    get:
+      tags: [DefinedSchedulePayments]
+      operationId: getDefinedSchedulePayment
+      summary: Get executed scheduled instalment payment status.
+      parameters:
+        - $ref: "#/components/parameters/PaymentIdParam"
+        - $ref: "#/components/parameters/InteractionId"
+        - $ref: "#/components/parameters/DpopProof"
+      responses:
+        "200":
+          description: Payment status returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinedSchedulePaymentResponse"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden participant or insufficient scope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Payment not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"

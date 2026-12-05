@@ -2,6 +2,69 @@
 
 Bu repository, FinTechBankX DDD/EDA dönüşümünde **svc-pay-recurring-mandates** servis yetkinliğinin kaynak kodunu, kontratlarını ve operasyonel guardrail'lerini içerir.
 
+## 1. Point of View and value pitch
+
+- **Point of view:** CBUAE-licensed TPP and Open Finance (`OPF`) recurring-mandate orchestration service (`svc-pay-recurring-mandates`), owned by the Recurring and Bulk Payments Squad inside the Lending & Payments Tribe. Strictly self-contained inside Open Finance with zero dependency on external lending product contexts.
+- **Business value:** Enables PSUs, creditor TPPs, and mandate-governed agents to execute variable on-demand recurring payments (`OF-06`), periodic schedules (`OF-07`), and locked defined-schedule instalment consents (`OF-08` / `OPF-28`) with explicit revocation and zero unauthorised collections.
+- **Product value:** Any allow-listed creditor can lock exact future due dates (`LocalDate`) and exact minor-unit instalment amounts at consent creation (`AWAITING_AUTHORISATION` -> `AUTHORISED`), enforcing single-window collection, concurrency locking against double execution, and auditable failure telemetry.
+
+## 2. Exposed services and contracts
+
+| Service | Interface (REST / event / MCP) | Version | Exposure (public / partner / internal) | Spec (Swagger / OpenAPI / AsyncAPI / MCP) | ASP catalog |
+|---|---|---|---|---|---|
+| `svc-pay-recurring-mandates` (VRP) | REST (`OpenAPI 3.0.3`) | `0.1.0` | partner | [`api/openapi/recurring-mandates-service.yaml`](api/openapi/recurring-mandates-service.yaml) | Pending `PLT-76` automated ASP sync (`api-manifest.yaml`) |
+| `defined-schedule-consents` (`OF-08`) | REST (`OpenAPI 3.1.0`) | `1.0.0` | partner | [`api/openapi/defined-schedule-consents-v1.yaml`](api/openapi/defined-schedule-consents-v1.yaml) | Registered locally in [`api-manifest.yaml`](api-manifest.yaml) |
+| `defined-schedule-consents` (`OF-08`) | Event (`AsyncAPI 3.0.0` / CloudEvents 1.0) | `1.0.0` | internal | [`api/asyncapi/defined-schedule-consents-v1.yaml`](api/asyncapi/defined-schedule-consents-v1.yaml) | Registered locally in [`api-manifest.yaml`](api-manifest.yaml) |
+
+## 3. ASP registration (Api-Souq-Plus)
+
+- **Manifest:** [`api-manifest.yaml`](api-manifest.yaml) (`apiVersion: asp.fintechbankx.io/v1alpha1`, `kind: ApiServiceManifest`, `boundedContext: openfinance.definedschedule`, `useCase: OF-08`).
+- **Last registered:** Pending automated GitHub App catalog shard sync into `COPUR/Api-Souq-Plus` (no cross-repo direct push performed from feature branches).
+- **How it stays current:** Push/release workflows sync `api-manifest.yaml`, OpenAPI 3.1.0 (`api/openapi/defined-schedule-consents-v1.yaml`), and AsyncAPI 3.0.0 (`api/asyncapi/defined-schedule-consents-v1.yaml`) into `COPUR/Api-Souq-Plus` per service shard idempotently.
+
+## 4. Architecture Vision (BDAT)
+
+- **Vision last reviewed:** `2026-12-05 Europe/Istanbul` — Business: `business-architect`; Data: `data-architect`; Application: `application-architect`; Technology: `technology-architect`. Next review due `2027-01-05`.
+- **ADRs and diagrams:** [Cell-Based Architecture Plan](docs/architecture/CELL_BASED_ARCHITECTURE_IMPLEMENTATION_PLAN.md) · [Open Finance HLD](docs/hld/open-finance-capability-overview.md)
+
+### 4.1 Business (owner: business-architect)
+
+- **Current state:** Supports `OF-06` VRP recurring consents and `OF-08` defined-schedule payment consents for any allow-listed creditor (`OPF-28`), locking instalment due dates and exact minor-unit amounts at consent creation, validating execution date windows, and enforcing instant consent revocation.
+- **Target vision:** Complete Al Tareq R2/v2.1 multi-payment conformance across VRP (`OF-06`), periodic (`OF-07`), and defined-schedule (`OF-08`) consent variants with delegated SCA (`OF-13`) and automated dispute hooks (`OF-22`).
+- **Gaps:** Periodic scheduler integration (`OF-07`) and delegated SCA extension (`OF-13`) remain tracked in the `OPF` backlog.
+
+### 4.2 Data (owner: data-architect)
+
+- **Current state:** JPA entities `ds_consents`, `ds_consent_creditors`, `ds_locked_instalments` (`@Version` + `@Lock(LockModeType.PESSIMISTIC_WRITE)`), `ds_payments` (retaining `SETTLED` and `FAILED` audit rows via `@Transactional(noRollbackFor = ...)`), `ds_idempotency` (24h SHA-256 canonical fingerprint), and `ds_outbox_events` emitting CloudEvents 1.0 (`ce_id`, `ce_type`, `ce_specversion="1.0"`, `ce_source`, `ce_time`, `traceparent`, `mandateid`).
+- **Target vision:** Dedicated PostgreSQL schema ownership per bounded context with outbox Kafka CDC/relay and 24-month immutable audit retention.
+- **Gaps:** Production Flyway migration alignment stays coordinated with deployable-service wiring.
+
+### 4.3 Application (owner: application-architect)
+
+- **Current state:** Hexagonal isolation across `open-finance-domain` (`DefinedScheduleConsent`), `open-finance-application` (`DefinedScheduleConsentService`, `DefinedScheduleOutboxRelayService`), and `open-finance-infrastructure` (`DefinedScheduleConsentController`, strict `@Valid @JsonIgnoreProperties(ignoreUnknown = false)` DTOs with zero `Map<String, Object>`).
+- **Target vision:** Full API-first typed clients and outbox broker delivery (`evt.of.consent.v1`, `evt.pay.mandate.v1`, `evt.pay.payment.v1`, `evt.pay.payment.failed.v1`) with awaited Kafka ACKs.
+- **Gaps:** Scheduled outbox poller trigger interval tuning in live runtime environments.
+
+### 4.4 Technology (owner: technology-architect; cicd-devsecops for the pipeline)
+
+- **Current state:** Java 23, Spring Boot `3.3.6` BOM (`spring-boot-starter-web`, `data-jpa`, `security`, `oauth2-resource-server`, `spring-kafka`), cryptographic JWT (`RS256`/`ES256`/`PS256`) + RFC 9449 DPoP (`cnf.jkt`, `htm`, `htu`, `ath`, `jti` replay protection), `@PreAuthorize` from verified JWT claims only (no `X-RBAC-Scopes` bypasses), JaCoCo >= 85% line coverage, Redocly OpenAPI 3.1 lint, `oasdiff` breaking-change guard, `gitleaks`, and `cvedetector-scan`.
+- **Target vision:** Full PostgreSQL + Strimzi KRaft runtime with FAPI 2.0 mTLS/DPoP end-to-end ingress and automated deployment gates.
+- **Gaps:** Live Keycloak JWKS endpoint and Kafka broker bootstrap properties supplied per target cluster overlay.
+
+## 5. Domain position, rules, KPIs and compliance
+
+- **Domain position:** `OPF` (`openfinance.definedschedule`) inside `payment_recurring_mandates`; zero dependencies on lending product bounded contexts (`ELMS` / `LEND`).
+- **Key business rules:**
+  1. `OF-08-LOCK`: All instalment due dates (`LocalDate`), exact minor-unit amounts, and allow-listed creditors are immutable once the consent is created.
+  2. `OF-08-WINDOW`: Instalments execute strictly within `[dueDate - windowBefore .. dueDate + windowAfter]` against an `AUTHORISED`, non-revoked, non-expired consent.
+  3. `OF-08-ONCE`: DB pessimistic write lock + `@Version` guarantee each scheduled instalment settles at most once; rejected/failed attempts persist `FAILED` + `evt.pay.payment.failed.v1` via `@Transactional(noRollbackFor = ...)`.
+  4. `OF-08-IDEM`: `Idempotency-Key` SHA-256 canonical fingerprint enforces 24h replay / `409 Conflict` parity.
+- **KPIs:** `>= 85%` JaCoCo line coverage across domain/application/infrastructure, `0` duplicate instalment settlements under concurrency, `100%` CloudEvents 1.0 AsyncAPI schema conformance, `0` FAPI/DPoP bypasses, `0` `gitleaks` / `CRITICAL` CVEs.
+- **Regulatory notes:** FAPI 2.0 / RFC 9449 DPoP sender-constrained tokens, CBUAE Open Finance multi-payment consent auditability, zero PII in telemetry keys.
+- **Requirements:** Kaneo `OPF-28` (`[OF-08]`).
+- **Business-depth rating:** `4 / 5` — reviewed `2026-12-05 Europe/Istanbul` (`OPF-28`).
+
+
 ## Sorumluluk ve Sahiplik
 | Alan | Değer |
 |---|---|

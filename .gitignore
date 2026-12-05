@@ -1,6 +1,12 @@
 .gradle/
 build/
 **/build/
+**/bin/main/
+*.class
 *.iml
 .idea/
 /out/
+__pycache__/
+*.py[cod]
+node_modules/
+.DS_Store
