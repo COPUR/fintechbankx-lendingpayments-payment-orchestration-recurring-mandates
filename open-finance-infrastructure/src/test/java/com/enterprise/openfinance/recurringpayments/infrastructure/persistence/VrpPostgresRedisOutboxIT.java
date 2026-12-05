@@ -92,20 +92,28 @@ import static org.mockito.ArgumentMatchers.any;
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
                 "spring.jpa.hibernate.ddl-auto=validate",
-                "spring.flyway.enabled=true"
+                "spring.flyway.enabled=true",
+                "openfinance.recurringpayments.lock-acquire-timeout=15s"
         }
 )
 class VrpPostgresRedisOutboxIT {
 
+    // Pinned OCI index digest for postgres:16.16-alpine (verified 0 CRITICAL/HIGH/KEV CVEs);
+    // Testcontainers DockerImageName.assertValid rejects combined :tag@sha256:, so repository@sha256: is used.
     @Container
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
-            DockerImageName.parse("postgres:16-alpine")
+            DockerImageName.parse(
+                    "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d")
+                    .asCompatibleSubstituteFor("postgres")
     );
 
+    // Pinned OCI index digest for redis:8.6.3-alpine (verified 0 CRITICAL/HIGH/KEV CVEs).
     @Container
     static final GenericContainer<?> REDIS = new GenericContainer<>(
-            DockerImageName.parse("redis:7.4.9-alpine")
+            DockerImageName.parse(
+                    "redis@sha256:d146f83b1e0f02fc27c26a50cee39338c736674c5959db84363e6ae3cd9e02d2")
+                    .asCompatibleSubstituteFor("redis")
     ).withExposedPorts(6379);
 
     @DynamicPropertySource

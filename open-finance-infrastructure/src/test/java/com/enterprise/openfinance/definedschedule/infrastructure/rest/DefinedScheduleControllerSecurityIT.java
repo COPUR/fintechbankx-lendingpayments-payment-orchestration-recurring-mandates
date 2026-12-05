@@ -29,6 +29,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -105,10 +106,15 @@ class DefinedScheduleControllerSecurityIT {
 
         @Bean
         @Primary
-        JwtDecoder testJwtDecoder(TestKeyHolder keys) {
-            return NimbusJwtDecoder.withPublicKey(keys.rsaPublicKey())
+        JwtDecoder testJwtDecoder(TestKeyHolder keys, Clock testClock) {
+            NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(keys.rsaPublicKey())
                     .signatureAlgorithm(SignatureAlgorithm.RS256)
                     .build();
+            // Bind JWT timestamp validation to the deterministic test Clock so FIXED_NOW tokens stay valid.
+            JwtTimestampValidator timestampValidator = new JwtTimestampValidator();
+            timestampValidator.setClock(testClock);
+            decoder.setJwtValidator(timestampValidator);
+            return decoder;
         }
     }
 
