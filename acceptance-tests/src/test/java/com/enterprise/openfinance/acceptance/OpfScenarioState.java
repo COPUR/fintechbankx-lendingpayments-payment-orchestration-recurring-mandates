@@ -204,6 +204,10 @@ public class OpfScenarioState {
         return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, value, Duration.ofMinutes(15)));
     }
 
+    public void redisDelete(String key) {
+        redisTemplate.delete(key);
+    }
+
     public void dispatchVrpOutbox() {
         VrpOutboxRelayService.RelaySummary summary = vrpOutboxRelayService.dispatchPendingBatch(100);
         assertEquals(0, summary.failed(), "VRP outbox dispatch failures detected");
@@ -262,6 +266,24 @@ public class OpfScenarioState {
             builder.header("x-idempotency-key", idempotencyKey);
         }
         return executeHttp(builder.POST(HttpRequest.BodyPublishers.ofString(body)).build());
+    }
+
+    public HttpResponse<String> callBootDelete(String path) {
+        String fullUrl = bootBaseUrl() + path;
+        String htu = fullUrl.contains("?") ? fullUrl.substring(0, fullUrl.indexOf('?')) : fullUrl;
+        String token = keyring.issueJwt(tppClientId, "payments:consents:write payments:execute payments:read");
+        String dpop = VrpConsentBuilder.issueDpopProof("DELETE", htu, token);
+        this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
+
+        HttpRequest req = HttpRequest.newBuilder(URI.create(fullUrl))
+            .timeout(Duration.ofSeconds(10))
+            .header("Authorization", "DPoP " + token)
+            .header("DPoP", dpop)
+            .header("X-FAPI-Interaction-ID", this.lastTraceparent)
+            .header("x-fapi-financial-id", tppClientId)
+            .DELETE()
+            .build();
+        return executeHttp(req);
     }
 
     public HttpResponse<String> callBootUnauthenticated(String method, String path) {

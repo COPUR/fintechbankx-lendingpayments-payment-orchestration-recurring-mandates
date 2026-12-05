@@ -1,0 +1,70 @@
+{
+  "profile": "v2.1",
+  "standard": "CBUAE Al Tareq / Nebras Open Finance",
+  "source": "COPUR/nebras-api-specs (ozone)",
+  "requiredFapiHeaders": [
+    "Authorization",
+    "DPoP",
+    "X-FAPI-Interaction-ID"
+  ],
+  "requiredCloudEventHeaders": [
+    "ce_id",
+    "ce_type",
+    "ce_specversion",
+    "ce_source",
+    "ce_time",
+    "traceparent",
+    "mandateid"
+  ],
+  "journeys": {
+    "OF-J1": {
+      "name": "Agent onboarding, AIS data aggregation, and instant consent revocation",
+      "operations": [
+        "POST /consents",
+        "POST /consents/{ConsentId}/authorize",
+        "GET /accounts",
+        "GET /accounts/{AccountId}/balances",
+        "GET /accounts/{AccountId}/transactions",
+        "PATCH /consents/{ConsentId}/revoke"
+      ],
+      "events": ["evt.of.consent.v1"]
+    },
+    "OF-J2": {
+      "name": "Recurring bills under VRP consent with caps and mandate revocation",
+      "operations": [
+        "POST /open-finance/v1/vrp/payment-consents",
+        "POST /open-finance/v1/vrp/payments",
+        "DELETE /open-finance/v1/vrp/payment-consents/{consentId}"
+      ],
+      "events": ["evt.pay.mandate.v1", "evt.pay.payment.v1", "evt.of.consent.v1"]
+    },
+    "OF-J3": {
+      "name": "Corporate payroll batch with Confirmation of Payee and supplier payment",
+      "operations": [
+        "POST /confirmation",
+        "POST /api/v1/payments",
+        "GET /api/v1/payments/{paymentId}"
+      ],
+      "events": ["openfinance.command.payment-execution.v1"]
+    },
+    "OF-J4": {
+      "name": "Consented insurance policy read, quote comparison, and issuance webhook",
+      "operations": [
+        "GET /health-insurance-policies",
+        "POST /health-insurance-quotes",
+        "PATCH /health-insurance-quotes/{QuoteId}",
+        "POST /health-insurance-policies"
+      ],
+      "events": ["evt.of.consent.v1"]
+    },
+    "OF-J5": {
+      "name": "FX quote and HITL-guarded remittance under Nebras v2.2",
+      "operations": [
+        "POST /fx-quotes",
+        "POST /fx-remittances",
+        "GET /fx-remittances/{FxRemittanceId}"
+      ],
+      "events": ["openfinance.command.payment-execution.v1"]
+    }
+  }
+}

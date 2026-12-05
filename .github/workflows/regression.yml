@@ -73,6 +73,18 @@ jobs:
           set -euo pipefail
           test -s acceptance-tests/target/cucumber.json
           test -s acceptance-tests/target/cucumber-junit.xml
+          test -s acceptance-tests/target/al-tareq-conformance-report.json
+          python3 - <<'PY'
+          import json
+          with open("acceptance-tests/target/al-tareq-conformance-report.json", encoding="utf-8") as fh:
+              report = json.load(fh)
+          by_id = {j["journeyId"]: j["status"] for j in report.get("journeys", [])}
+          required = ["OF-J1", "OF-J2", "OF-J3", "OF-J4", "OF-J5"]
+          missing = [j for j in required if by_id.get(j) != "PASSED"]
+          if missing:
+              raise SystemExit(f"Al Tareq OF-J1..J5 conformance incomplete/failed: {by_id}")
+          print("Al Tareq OF-J1..J5 conformance report verified:", by_id)
+          PY
 
       - name: Compute MVP shippability scorecard
         if: always()
@@ -100,6 +112,7 @@ jobs:
           path: |
             acceptance-tests/target/cucumber.json
             acceptance-tests/target/cucumber-junit.xml
+            acceptance-tests/target/al-tareq-conformance-report.json
             reports/score.md
             reports/score.json
 
