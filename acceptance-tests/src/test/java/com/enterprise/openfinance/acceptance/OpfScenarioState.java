@@ -294,6 +294,32 @@ public class OpfScenarioState {
         return executeHttp(req);
     }
 
+    public HttpResponse<String> callBootUnauthenticatedPost(String path, String body) {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(bootBaseUrl() + path))
+            .timeout(Duration.ofSeconds(10))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+        return executeHttp(req);
+    }
+
+    public HttpResponse<String> callBootGet(String path) {
+        String fullUrl = bootBaseUrl() + path;
+        String token = keyring.issueJwt(tppClientId, "payments:consents:write payments:execute payments:read");
+        String dpop = VrpConsentBuilder.issueDpopProof("GET", fullUrl, token);
+        this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
+
+        HttpRequest req = HttpRequest.newBuilder(URI.create(fullUrl))
+            .timeout(Duration.ofSeconds(10))
+            .header("Authorization", "DPoP " + token)
+            .header("DPoP", dpop)
+            .header("X-FAPI-Interaction-ID", this.lastTraceparent)
+            .header("x-fapi-financial-id", tppClientId)
+            .GET()
+            .build();
+        return executeHttp(req);
+    }
+
     public HttpResponse<String> callWireMock(
         String method,
         String path,
