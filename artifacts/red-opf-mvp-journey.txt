@@ -1,0 +1,167 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :acceptance-tests:compileJava NO-SOURCE
+> Task :acceptance-tests:processResources NO-SOURCE
+> Task :acceptance-tests:classes UP-TO-DATE
+> Task :open-finance-domain:compileJava
+> Task :open-finance-application:compileJava
+> Task :open-finance-infrastructure:compileJava
+> Task :acceptance-tests:compileTestJava
+> Task :acceptance-tests:processTestResources
+> Task :acceptance-tests:testClasses
+> Task :open-finance-application:processResources NO-SOURCE
+> Task :open-finance-application:classes
+> Task :open-finance-application:jar
+> Task :open-finance-domain:processResources NO-SOURCE
+> Task :open-finance-domain:classes
+> Task :open-finance-domain:jar
+> Task :open-finance-infrastructure:processResources
+> Task :open-finance-infrastructure:classes
+> Task :open-finance-infrastructure:jar
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+
+> Task :acceptance-tests:test
+
+RunOpfAcceptanceSuite > Open Finance consent lifecycle on Al Tareq > Customer authorises an account-information consent PASSED
+
+RunOpfAcceptanceSuite > Open Finance consent lifecycle on Al Tareq > Revoked consent stops data access immediately SKIPPED
+
+RunOpfAcceptanceSuite > Open Finance consent lifecycle on Al Tareq > Consent that is not usable is refused > Examples > Example #1.1 SKIPPED
+
+RunOpfAcceptanceSuite > Open Finance consent lifecycle on Al Tareq > Consent that is not usable is refused > Examples > Example #1.2 SKIPPED
+
+RunOpfAcceptanceSuite > Open Finance consent lifecycle on Al Tareq > Consent that is not usable is refused > Examples > Example #1.3 SKIPPED
+
+RunOpfAcceptanceSuite > Open Finance consent lifecycle on Al Tareq > Consent request is idempotent on retry SKIPPED
+
+RunOpfAcceptanceSuite > Open Finance consent lifecycle on Al Tareq > Tokens must be sender-constrained under FAPI 2.0 SKIPPED
+
+RunOpfAcceptanceSuite > Aggregated account information under consent > Agent reads accounts, balances and transactions PASSED
+
+RunOpfAcceptanceSuite > Aggregated account information under consent > Permissions limit what can be read SKIPPED
+
+RunOpfAcceptanceSuite > Aggregated account information under consent > Revocation evicts cached account data SKIPPED
+
+RunOpfAcceptanceSuite > Single instant payment with idempotency and saga compensation > Payment is executed and settled PASSED
+
+RunOpfAcceptanceSuite > Single instant payment with idempotency and saga compensation > Replayed payment request does not pay twice PASSED
+
+RunOpfAcceptanceSuite > Single instant payment with idempotency and saga compensation > Payment rules are enforced before execution > Examples > Example #1.1 SKIPPED
+
+RunOpfAcceptanceSuite > Single instant payment with idempotency and saga compensation > Payment rules are enforced before execution > Examples > Example #1.2 SKIPPED
+
+RunOpfAcceptanceSuite > Single instant payment with idempotency and saga compensation > Payment rules are enforced before execution > Examples > Example #1.3 SKIPPED
+
+RunOpfAcceptanceSuite > Single instant payment with idempotency and saga compensation > LFI rejection is retried, dead-lettered and compensated SKIPPED
+
+RunOpfAcceptanceSuite > Single instant payment with idempotency and saga compensation > Settled payment can be refunded to the payer SKIPPED
+
+RunOpfAcceptanceSuite > Bills and top-ups under a variable recurring payment consent > Payment within the caps executes without re-authorisation PASSED
+
+RunOpfAcceptanceSuite > Bills and top-ups under a variable recurring payment consent > Caps are enforced server-side > Examples > Example #1.1 SKIPPED
+
+RunOpfAcceptanceSuite > Bills and top-ups under a variable recurring payment consent > Caps are enforced server-side > Examples > Example #1.2 SKIPPED
+
+RunOpfAcceptanceSuite > Bills and top-ups under a variable recurring payment consent > Caps are enforced server-side > Examples > Example #1.3 SKIPPED
+
+RunOpfAcceptanceSuite > Bills and top-ups under a variable recurring payment consent > Revoked VRP consent blocks further payments SKIPPED
+
+RunOpfAcceptanceSuite > Bills and top-ups under a variable recurring payment consent > Defined-schedule consent collects only on the agreed dates SKIPPED
+
+RunOpfAcceptanceSuite > Confirmation of Payee before the first payment > Name match result is returned > Examples > Example #1.1 SKIPPED
+
+RunOpfAcceptanceSuite > Confirmation of Payee before the first payment > Name match result is returned > Examples > Example #1.2 SKIPPED
+
+RunOpfAcceptanceSuite > Confirmation of Payee before the first payment > Name match result is returned > Examples > Example #1.3 SKIPPED
+
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J1 agent onboarding, AIS data aggregation, and instant consent revocation PASSED
+
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J2 recurring bills under VRP consent with caps and mandate revocation PASSED
+
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J3 corporate payroll batch with Confirmation of Payee and supplier payment PASSED
+
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J4 consented insurance policy read, quote comparison, and issuance webhook PASSED
+
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J5 FX quote and HITL-guarded remittance under Nebras v2.2 PASSED
+
+RunOpfAcceptanceSuite > OPF MVP VRP consent, customer SCA, payment within caps, and status visibility > TPP creates VRP consent, customer completes SCA, payment executes within caps, and status is visible FAILED
+    org.opentest4j.AssertionFailedError at OpfMvpJourneySteps.java:108
+
+RunOpfAcceptanceSuite > OPF MVP VRP consent, customer SCA, payment within caps, and status visibility > Pre-SCA payment is blocked while VRP consent awaits customer authorisation FAILED
+    org.opentest4j.AssertionFailedError at OpfMvpJourneySteps.java:86
+
+RunOpfAcceptanceSuite > OPF MVP VRP consent, customer SCA, payment within caps, and status visibility > Unauthenticated VRP consent request is rejected with 401 PASSED
+
+RunOpfAcceptanceSuite > OPF MVP VRP consent, customer SCA, payment within caps, and status visibility > Over-cap VRP payment is rejected with 400 FAILED
+    org.opentest4j.AssertionFailedError at OpfMvpJourneySteps.java:108
+
+RunOpfAcceptanceSuite > OPF MVP VRP consent, customer SCA, payment within caps, and status visibility > Revoked VRP consent blocks further payments with 403 FAILED
+    org.opentest4j.AssertionFailedError at OpfMvpJourneySteps.java:108
+
+RunOpfAcceptanceSuite > OPF ADM layer rules for consent, data access and payments > A TPP with only the data-sharing role cannot initiate a payment SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM layer rules for consent, data access and payments > Consent expires at the end of its validity period SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM layer rules for consent, data access and payments > Data access is scoped to the accounts the consent covers SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM layer rules for consent, data access and payments > Payer identity is masked in OPF logs and events SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM layer rules for consent, data access and payments > Consent events use the CloudEvents envelope SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > OPF account reads meet the 300 ms p95 objective SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > OPF calls without a client certificate are refused SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > An accepted OPF payment survives a broker outage SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > The OPF payment journey is traceable and leaks no secrets SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > OPF providers conform to their published OpenAPI contracts > consent > Example #1.1 PASSED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > OPF providers conform to their published OpenAPI contracts > account information > Example #2.1 PASSED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > OPF providers conform to their published OpenAPI contracts > payments > Example #3.1 PASSED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > OPF providers conform to their published OpenAPI contracts > recurring payments > Example #4.1 PASSED
+
+RunOpfAcceptanceSuite > OPF ADM technology objectives and contract compliance > The consent service publishes an event contract SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM guardrails, vision outcomes and change rules > Open Finance journeys stay inside the product family SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM guardrails, vision outcomes and change rules > OPF consent checks fail closed when the consent store is unavailable SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM guardrails, vision outcomes and change rules > The customer sees every consent they gave in one place SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM guardrails, vision outcomes and change rules > OPF contract changes stay backward compatible > consent > Example #1.1 SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM guardrails, vision outcomes and change rules > OPF contract changes stay backward compatible > payments > Example #2.1 SKIPPED
+
+RunOpfAcceptanceSuite > OPF ADM guardrails, vision outcomes and change rules > Defined-schedule collection stays dark until its release toggle is on SKIPPED
+
+{"ts":"2026-12-05 23:37:10,027","level":"INFO","logger":"o.s.b.w.e.t.GracefulShutdown","traceparent":"","msg":"Commencing graceful shutdown. Waiting for active requests to complete"}
+{"ts":"2026-12-05 23:37:10,030","level":"INFO","logger":"o.s.b.w.e.t.GracefulShutdown","traceparent":"","msg":"Graceful shutdown complete"}
+{"ts":"2026-12-05 23:37:10,042","level":"INFO","logger":"o.a.k.c.p.KafkaProducer","traceparent":"","msg":"[Producer clientId=recurring-mandates-service-producer-1] Closing the Kafka producer with timeoutMillis = 30000 ms."}
+{"ts":"2026-12-05 23:37:10,043","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Metrics scheduler closed"}
+{"ts":"2026-12-05 23:37:10,043","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Closing reporter org.apache.kafka.common.metrics.JmxReporter"}
+{"ts":"2026-12-05 23:37:10,043","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Closing reporter org.apache.kafka.common.telemetry.internals.ClientTelemetryReporter"}
+{"ts":"2026-12-05 23:37:10,043","level":"INFO","logger":"o.a.k.c.m.Metrics","traceparent":"","msg":"Metrics reporters closed"}
+{"ts":"2026-12-05 23:37:10,044","level":"INFO","logger":"o.a.k.c.u.AppInfoParser","traceparent":"","msg":"App info kafka.producer for recurring-mandates-service-producer-1 unregistered"}
+{"ts":"2026-12-05 23:37:10,064","level":"INFO","logger":"o.s.o.j.LocalContainerEntityManagerFactoryBean","traceparent":"","msg":"Closing JPA EntityManagerFactory for persistence unit 'default'"}
+{"ts":"2026-12-05 23:37:10,066","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown initiated..."}
+{"ts":"2026-12-05 23:37:10,068","level":"INFO","logger":"c.z.h.HikariDataSource","traceparent":"","msg":"HikariPool-1 - Shutdown completed."}
+
+> Task :acceptance-tests:test FAILED
+
+56 tests completed, 4 failed, 37 skipped
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':acceptance-tests:test'.
+> There were failing tests. See the report at: file:///Users/alicopur/grok-handover/worktrees/opf-37/acceptance-tests/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 50s
+10 actionable tasks: 10 executed
