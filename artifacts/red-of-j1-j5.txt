@@ -1,0 +1,19 @@
+# TDD RED Evidence — OPF-37 (OF-J1..J5 Al Tareq Conformance Journeys)
+# Commit SHA: 695d7686ef1c1687f23f16e5aa4bac4355d981fe
+# PR: https://github.com/COPUR/fintechbankx-lendingpayments-payment-orchestration-recurring-mandates/pull/20
+# CI Run: https://github.com/COPUR/fintechbankx-lendingpayments-payment-orchestration-recurring-mandates/actions/runs/47559242816
+# Command: gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="(@mvp and @smoke and @opf) or (@opf and @mvp-v0.1)" --console=plain
+
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J1 agent onboarding, AIS data aggregation, and instant consent revocation FAILED
+    io.cucumber.junit.platform.engine.UndefinedStepException at TestCaseResultObserver.java:69
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J2 recurring bills under VRP consent with caps and mandate revocation FAILED
+    io.cucumber.junit.platform.engine.UndefinedStepException at TestCaseResultObserver.java:69
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J3 corporate payroll batch with Confirmation of Payee and supplier payment FAILED
+    io.cucumber.junit.platform.engine.UndefinedStepException at TestCaseResultObserver.java:69
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J4 consented insurance policy read, quote comparison, and issuance webhook FAILED
+    io.cucumber.junit.platform.engine.UndefinedStepException at TestCaseResultObserver.java:69
+RunOpfAcceptanceSuite > Al Tareq Open Finance OF-J1..J5 conformance journey suite > OF-J5 FX quote and HITL-guarded remittance under Nebras v2.2 FAILED
+    io.cucumber.junit.platform.engine.UndefinedStepException at TestCaseResultObserver.java:69
+
+> Task :acceptance-tests:test FAILED
+BUILD FAILED in 1m 15s
