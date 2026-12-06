@@ -66,12 +66,10 @@ jobs:
           INPUT_TAGS: ${{ inputs.tags }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="(@mvp and @smoke and @opf) or (@opf and @mvp-v0.1) or (@opf and @mvp2)" --console=plain
-          elif [ -n "$INPUT_TAGS" ]; then
+          if [ -n "$INPUT_TAGS" ]; then
             gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="$INPUT_TAGS" --console=plain
           else
-            gradle --no-daemon :acceptance-tests:test --console=plain
+            gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="(@mvp and @smoke and @opf) or (@opf and @mvp-v0.1) or (@opf and @mvp2)" --console=plain
           fi
 
       - name: Verify Cucumber reports exist
@@ -193,3 +191,34 @@ jobs:
             -H "Content-Type: application/json" \
             -d @reports/score.json \
             "$PLT_DASHBOARD_INGEST_URL"
+
+  cumulative-regression:
+    name: cumulative-regression
+    needs: regression
+    if: ${{ inputs.tags == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Download regression artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: opf-regression-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts-download
+
+      - name: Verify cumulative regression manifest and scorecard
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s regression/MVP-2.manifest
+          python3 scripts/ci/verify-cumulative-manifest.py \
+            --manifest regression/MVP-2.manifest \
+            --cucumber artifacts-download/acceptance-tests/target/cucumber.json \
+            --score artifacts-download/reports/score.json \
+            --repo-root .
