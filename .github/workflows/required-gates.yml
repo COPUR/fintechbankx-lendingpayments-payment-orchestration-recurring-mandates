@@ -53,6 +53,13 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Verify locked MVP-2 evaluation artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s .eval.sha256
+          shasum -a 256 -c .eval.sha256
+
       - name: Run tests and coverage gates
         run: gradle --no-daemon clean check
 

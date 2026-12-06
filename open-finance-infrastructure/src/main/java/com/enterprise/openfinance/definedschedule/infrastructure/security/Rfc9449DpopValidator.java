@@ -12,6 +12,8 @@ import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
@@ -26,7 +28,6 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 public class Rfc9449DpopValidator {
@@ -39,13 +40,23 @@ public class Rfc9449DpopValidator {
     );
     private static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
     private static final Duration JTI_TTL = Duration.ofMinutes(5);
-    private static final int MAX_SEEN_JTIS = 10_000;
+    private static final Duration REPLAY_FENCE_TTL = JTI_TTL.plus(CLOCK_SKEW);
 
     private final Clock clock;
-    private final ConcurrentHashMap<String, Instant> seenJtis = new ConcurrentHashMap<>();
+    private final DpopReplayStore replayStore;
 
     public Rfc9449DpopValidator(Clock clock) {
+        this(clock, new InMemoryDpopReplayStore());
+    }
+
+    public Rfc9449DpopValidator(Clock clock, DpopReplayStore replayStore) {
         this.clock = clock;
+        this.replayStore = replayStore;
+    }
+
+    @Autowired
+    public Rfc9449DpopValidator(Clock clock, ObjectProvider<DpopReplayStore> replayStoreProvider) {
+        this(clock, replayStoreProvider.getIfAvailable(InMemoryDpopReplayStore::new));
     }
 
     public void validate(
@@ -121,13 +132,7 @@ public class Rfc9449DpopValidator {
         }
 
         String jti = getRequiredStringClaim(claims, "jti", "dpop_missing_jti");
-        evictExpiredJtis(now);
-        if (seenJtis.size() >= MAX_SEEN_JTIS) {
-            throw new DpopValidationException("dpop_replay_cache_full", "DPoP replay cache capacity exceeded.");
-        }
-        if (seenJtis.putIfAbsent(jti, now.plus(JTI_TTL)) != null) {
-            throw new DpopValidationException("dpop_replay_detected", "DPoP proof jti replay detected.");
-        }
+        replayStore.assertAndRecord(jti, now, REPLAY_FENCE_TTL);
     }
 
     private static void verifySignature(SignedJWT dpopJwt, JWSAlgorithm alg, JWK jwk) {
@@ -175,10 +180,6 @@ public class Rfc9449DpopValidator {
         } catch (ParseException ex) {
             throw new DpopValidationException(errorCode, "Invalid DPoP claim '" + name + "'.", ex);
         }
-    }
-
-    private void evictExpiredJtis(Instant now) {
-        seenJtis.entrySet().removeIf(entry -> !entry.getValue().isAfter(now));
     }
 
     public static String sha256Base64Url(String rawToken) {

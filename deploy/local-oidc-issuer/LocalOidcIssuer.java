@@ -140,7 +140,14 @@ public final class LocalOidcIssuer {
             return;
         }
 
-        String scope = params.getOrDefault("scope", "payments:consents:write payments:execute payments:read");
+        String defaultScope = envOrDefault(
+                "OIDC_DEFAULT_SCOPES",
+                "payments:consents:write payments:execute payments:read consents:write consents:read accounts:read"
+        );
+        String scope = params.get("scope");
+        if (scope == null || scope.isBlank()) {
+            scope = defaultScope;
+        }
         String dpopHeader = ex.getRequestHeaders().getFirst("DPoP");
         String jkt = null;
         if (dpopHeader != null && !dpopHeader.isBlank()) {

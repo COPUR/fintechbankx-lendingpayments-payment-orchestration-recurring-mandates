@@ -30,11 +30,18 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
  */
 @SpringBootApplication(scanBasePackages = {
     "com.enterprise.openfinance.recurringpayments",
+    "com.enterprise.openfinance.aisconsent",
     "com.enterprise.openfinance.acceptance"
 })
 @Import(RuntimeSecurityConfiguration.class)
-@EntityScan("com.enterprise.openfinance.recurringpayments.infrastructure.persistence.entity")
-@EnableJpaRepositories("com.enterprise.openfinance.recurringpayments.infrastructure.persistence.repository")
+@EntityScan({
+    "com.enterprise.openfinance.recurringpayments.infrastructure.persistence.entity",
+    "com.enterprise.openfinance.aisconsent.infrastructure.persistence.entity"
+})
+@EnableJpaRepositories({
+    "com.enterprise.openfinance.recurringpayments.infrastructure.persistence.repository",
+    "com.enterprise.openfinance.aisconsent.infrastructure.persistence.repository"
+})
 public class OpfAcceptanceApplication {
 
     private static final String ACCEPTANCE_ISSUER = "https://opf-acceptance.local";
