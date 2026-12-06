@@ -133,6 +133,10 @@ services:
       AL_TAREQ_CONFORMANCE_PROFILE: ${AL_TAREQ_CONFORMANCE_PROFILE:-v2.1}
       AL_TAREQ_CONFORMANCE_MODE: ${AL_TAREQ_CONFORMANCE_MODE:-dry-run}
       AL_TAREQ_BASE_URL: ${AL_TAREQ_BASE_URL:-http://al-tareq-harness:8080}
+      COP_MODE: ${COP_MODE:-dry-run}
+      COP_SERVICE_URL: ${COP_SERVICE_URL:-}
+      COP_TIMEOUT_MS: ${COP_TIMEOUT_MS:-2000}
+      COP_LIVE_ENABLED: ${COP_LIVE_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy

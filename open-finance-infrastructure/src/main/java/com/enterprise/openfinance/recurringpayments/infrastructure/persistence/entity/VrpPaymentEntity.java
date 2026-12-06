@@ -50,6 +50,21 @@ public class VrpPaymentEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "payee_name", length = 140)
+    private String payeeName;
+
+    @Column(name = "payee_iban", length = 64)
+    private String payeeIban;
+
+    @Column(name = "cop_result", length = 16)
+    private String copResult;
+
+    @Column(name = "cop_check_id", length = 128)
+    private String copCheckId;
+
+    @Column(name = "hitl_action", length = 32)
+    private String hitlAction;
+
     public String getPaymentId() {
         return paymentId;
     }
@@ -120,5 +135,45 @@ public class VrpPaymentEntity {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getPayeeName() {
+        return payeeName;
+    }
+
+    public void setPayeeName(String payeeName) {
+        this.payeeName = payeeName;
+    }
+
+    public String getPayeeIban() {
+        return payeeIban;
+    }
+
+    public void setPayeeIban(String payeeIban) {
+        this.payeeIban = payeeIban;
+    }
+
+    public String getCopResult() {
+        return copResult;
+    }
+
+    public void setCopResult(String copResult) {
+        this.copResult = copResult;
+    }
+
+    public String getCopCheckId() {
+        return copCheckId;
+    }
+
+    public void setCopCheckId(String copCheckId) {
+        this.copCheckId = copCheckId;
+    }
+
+    public String getHitlAction() {
+        return hitlAction;
+    }
+
+    public void setHitlAction(String hitlAction) {
+        this.hitlAction = hitlAction;
     }
 }

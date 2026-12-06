@@ -34,8 +34,8 @@ public class OpfSteps {
     @Before
     public void beforeScenario(Scenario scenario) {
         Collection<String> tags = scenario.getSourceTagNames();
-        if (!tags.contains("@mvp-v0.1") && !tags.contains("@mvp2")) {
-            throw new TestAbortedException("Deferred beyond OPF v0.1 walking skeleton + MVP-2 (@mvp2) + @adm-g guard: " + tags);
+        if (!tags.contains("@mvp-v0.1") && !tags.contains("@mvp2") && !tags.contains("@mvp3")) {
+            throw new TestAbortedException("Deferred beyond OPF v0.1 + MVP-2 (@mvp2) + MVP-3 (@mvp3): " + tags);
         }
         state.reset(scenario.getName());
     }
@@ -570,11 +570,6 @@ public class OpfSteps {
 
     @When("the TPP agent checks payee {string} for IBAN {string}")
     public void deferredCheckPayee(String name, String iban) {
-        throw new TestAbortedException("Deferred v0.2 step");
-    }
-
-    @Then("the payee check result is {string}")
-    public void deferredPayeeCheckResult(String result) {
         throw new TestAbortedException("Deferred v0.2 step");
     }
 }

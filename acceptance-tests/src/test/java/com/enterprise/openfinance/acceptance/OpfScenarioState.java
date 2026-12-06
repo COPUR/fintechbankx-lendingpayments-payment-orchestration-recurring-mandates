@@ -90,7 +90,11 @@ public class OpfScenarioState {
     private String lastSinglePaymentConsentAlias;
     private String lastSinglePaymentAmount;
     private String lastSinglePaymentIdempotencyKey;
+    private static final java.util.concurrent.atomic.AtomicReference<java.time.LocalDate> ACCEPTANCE_SCHEDULE_DATE =
+        new java.util.concurrent.atomic.AtomicReference<>();
+
     private OpenApiContractVerifier.ContractVerificationResult lastContractResult;
+    private java.time.LocalDate definedScheduleBusinessDate;
 
     public OpfScenarioState(
         OpfAcceptanceApplication.RuntimeRsaKeyring keyring,
@@ -127,6 +131,8 @@ public class OpfScenarioState {
         this.lastSinglePaymentAmount = null;
         this.lastSinglePaymentIdempotencyKey = null;
         this.lastContractResult = null;
+        this.definedScheduleBusinessDate = null;
+        ACCEPTANCE_SCHEDULE_DATE.set(null);
         resetWireMock();
         if (this.kafkaConsumer != null) {
             this.kafkaConsumer.close();
@@ -556,6 +562,19 @@ public class OpfScenarioState {
 
     public OpenApiContractVerifier.ContractVerificationResult getLastContractResult() {
         return lastContractResult;
+    }
+
+    public void setDefinedScheduleBusinessDate(java.time.LocalDate date) {
+        this.definedScheduleBusinessDate = date;
+        ACCEPTANCE_SCHEDULE_DATE.set(date);
+    }
+
+    public static java.time.LocalDate currentAcceptanceScheduleDate() {
+        return ACCEPTANCE_SCHEDULE_DATE.get();
+    }
+
+    public java.time.LocalDate getDefinedScheduleBusinessDate() {
+        return definedScheduleBusinessDate;
     }
 
     public String getLastSinglePaymentPath() {

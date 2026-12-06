@@ -41,6 +41,11 @@ public class JpaVrpPaymentAdapter implements VrpPaymentPort {
         entity.setPeriodKey(payment.periodKey());
         entity.setStatus(payment.status());
         entity.setCreatedAt(payment.createdAt());
+        entity.setPayeeName(payment.payeeName());
+        entity.setPayeeIban(payment.payeeIban());
+        entity.setCopResult(payment.copResult());
+        entity.setCopCheckId(payment.copCheckId());
+        entity.setHitlAction(payment.hitlAction());
         return toDomain(paymentJpaRepository.saveAndFlush(entity));
     }
 
@@ -71,7 +76,12 @@ public class JpaVrpPaymentAdapter implements VrpPaymentPort {
                 entity.getCurrency(),
                 entity.getPeriodKey(),
                 entity.getStatus(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getPayeeName(),
+                entity.getPayeeIban(),
+                entity.getCopResult(),
+                entity.getCopCheckId(),
+                entity.getHitlAction()
         );
     }
 }

@@ -10,18 +10,26 @@ import com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaym
 import com.enterprise.openfinance.recurringpayments.domain.exception.BusinessRuleViolationException;
 import com.enterprise.openfinance.recurringpayments.domain.exception.ForbiddenException;
 import com.enterprise.openfinance.recurringpayments.domain.exception.IdempotencyConflictException;
+import com.enterprise.openfinance.recurringpayments.domain.exception.PayeeConfirmationCancelledException;
+import com.enterprise.openfinance.recurringpayments.domain.exception.PayeeConfirmationRequiredException;
+import com.enterprise.openfinance.recurringpayments.domain.exception.PayeeVerificationFailedException;
 import com.enterprise.openfinance.recurringpayments.domain.exception.ResourceNotFoundException;
+import com.enterprise.openfinance.recurringpayments.domain.model.CopMatchStatus;
+import com.enterprise.openfinance.recurringpayments.domain.model.CopVerificationResult;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpCollectionResult;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsent;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentStatus;
+import com.enterprise.openfinance.recurringpayments.domain.model.VrpCopAuditRecord;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpIdempotencyRecord;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpOutboxEvent;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpPayment;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpPaymentStatus;
 import com.enterprise.openfinance.recurringpayments.domain.model.VrpSettings;
 import com.enterprise.openfinance.recurringpayments.domain.port.in.RecurringPaymentUseCase;
+import com.enterprise.openfinance.recurringpayments.domain.port.out.ConfirmationOfPayeePort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpCachePort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpConsentPort;
+import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpCopAuditPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpIdempotencyPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpLockPort;
 import com.enterprise.openfinance.recurringpayments.domain.port.out.VrpOutboxPort;
@@ -61,6 +69,8 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
     private final VrpPayloadSerializerPort serializer;
     private final VrpSettings settings;
     private final Clock clock;
+    private final ConfirmationOfPayeePort confirmationOfPayeePort;
+    private final VrpCopAuditPort copAuditPort;
 
     public RecurringPaymentService(VrpConsentPort consentPort,
                                    VrpPaymentPort paymentPort,
@@ -70,7 +80,22 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                                    VrpSettings settings,
                                    Clock clock) {
         this(consentPort, paymentPort, idempotencyPort, cachePort, lockPort,
-                VrpOutboxPort.noOp(), String::valueOf, settings, clock);
+                VrpOutboxPort.noOp(), String::valueOf, settings, clock,
+                ConfirmationOfPayeePort.failClosed(), VrpCopAuditPort.noOp());
+    }
+
+    public RecurringPaymentService(VrpConsentPort consentPort,
+                                   VrpPaymentPort paymentPort,
+                                   VrpIdempotencyPort idempotencyPort,
+                                   VrpCachePort cachePort,
+                                   VrpLockPort lockPort,
+                                   VrpOutboxPort outboxPort,
+                                   VrpPayloadSerializerPort serializer,
+                                   VrpSettings settings,
+                                   Clock clock) {
+        this(consentPort, paymentPort, idempotencyPort, cachePort, lockPort,
+                outboxPort, serializer, settings, clock,
+                ConfirmationOfPayeePort.failClosed(), VrpCopAuditPort.noOp());
     }
 
     @Autowired
@@ -82,7 +107,9 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                                    VrpOutboxPort outboxPort,
                                    VrpPayloadSerializerPort serializer,
                                    VrpSettings settings,
-                                   Clock clock) {
+                                   Clock clock,
+                                   ConfirmationOfPayeePort confirmationOfPayeePort,
+                                   VrpCopAuditPort copAuditPort) {
         this.consentPort = consentPort;
         this.paymentPort = paymentPort;
         this.idempotencyPort = idempotencyPort;
@@ -92,6 +119,8 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
         this.serializer = serializer;
         this.settings = settings;
         this.clock = clock;
+        this.confirmationOfPayeePort = confirmationOfPayeePort;
+        this.copAuditPort = copAuditPort;
     }
 
     @Override
@@ -192,7 +221,11 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = {
+            PayeeVerificationFailedException.class,
+            PayeeConfirmationRequiredException.class,
+            PayeeConfirmationCancelledException.class
+    })
     public VrpCollectionResult submitCollection(SubmitVrpPaymentCommand command) {
         Instant now = Instant.now(clock);
 
@@ -246,6 +279,8 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
             throw new BusinessRuleViolationException("Limit Exceeded");
         }
 
+        CopVerificationResult copVerification = verifyPayeeIfRequested(command, now);
+
         VrpPayment payment = new VrpPayment(
                 "PAY-VRP-" + UUID.randomUUID(),
                 command.consentId(),
@@ -255,7 +290,12 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                 command.currency(),
                 periodKey,
                 VrpPaymentStatus.ACCEPTED,
-                now
+                now,
+                command.payeeName(),
+                command.payeeIban(),
+                copVerification != null ? copVerification.status().apiValue() : null,
+                copVerification != null ? copVerification.checkId() : null,
+                command.humanConfirmation()
         );
 
         VrpPayment saved = paymentPort.save(payment);
@@ -279,8 +319,75 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                 saved.status(),
                 command.interactionId(),
                 saved.createdAt(),
-                false
+                false,
+                saved.copResult(),
+                saved.copCheckId(),
+                saved.hitlAction()
         );
+    }
+
+    private CopVerificationResult verifyPayeeIfRequested(SubmitVrpPaymentCommand command, Instant now) {
+        if (!command.hasPayeeDetails()) {
+            return null;
+        }
+        CopVerificationResult verification = confirmationOfPayeePort.verify(
+                command.payeeName(),
+                command.payeeIban(),
+                command.currency()
+        );
+        String hitl = command.humanConfirmation() != null ? command.humanConfirmation() : "not-needed";
+
+        if (verification.status() == CopMatchStatus.NO) {
+            recordCopAudit(command, verification, hitl, 422, "REFUSED_NO_MATCH", now);
+            throw new PayeeVerificationFailedException(
+                    "Confirmation of Payee mismatch refused payment execution",
+                    verification.status().apiValue(),
+                    verification.checkId()
+            );
+        }
+
+        if ("cancel".equals(hitl)) {
+            recordCopAudit(command, verification, hitl, 409, "CANCELLED_HITL", now);
+            throw new PayeeConfirmationCancelledException(
+                    "Human confirmation cancelled payment execution",
+                    verification.status().apiValue(),
+                    verification.checkId()
+            );
+        }
+
+        if (verification.status() == CopMatchStatus.CLOSE && !"confirm".equals(hitl)) {
+            recordCopAudit(command, verification, hitl, 422, "HITL_CONFIRMATION_REQUIRED", now);
+            throw new PayeeConfirmationRequiredException(
+                    "Close payee match requires explicit human confirmation",
+                    verification.status().apiValue(),
+                    verification.checkId()
+            );
+        }
+
+        recordCopAudit(command, verification, hitl, 201, "ACCEPTED", now);
+        return verification;
+    }
+
+    private void recordCopAudit(SubmitVrpPaymentCommand command,
+                                CopVerificationResult verification,
+                                String hitlAction,
+                                int httpStatus,
+                                String outcome,
+                                Instant now) {
+        copAuditPort.record(new VrpCopAuditRecord(
+                "COP-AUD-" + UUID.randomUUID(),
+                command.consentId(),
+                command.tppId(),
+                command.idempotencyKey(),
+                command.payeeName(),
+                command.payeeIban(),
+                verification.status(),
+                verification.checkId(),
+                hitlAction,
+                httpStatus,
+                outcome,
+                now
+        ));
     }
 
     private Optional<VrpCollectionResult> lookupIdempotentReplay(SubmitVrpPaymentCommand command, Instant now) {
@@ -299,7 +406,10 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                             payment.status(),
                             command.interactionId(),
                             payment.createdAt(),
-                            true
+                            true,
+                            payment.copResult(),
+                            payment.copCheckId(),
+                            payment.hitlAction()
                     );
                 });
     }
@@ -418,7 +528,10 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                 payment.currency(),
                 payment.periodKey(),
                 payment.status().name(),
-                now.toString()
+                now.toString(),
+                payment.copResult(),
+                payment.hitlAction(),
+                payment.copCheckId()
         );
         outboxPort.enqueue(new VrpOutboxEvent(
                 "evt-" + UUID.randomUUID(),

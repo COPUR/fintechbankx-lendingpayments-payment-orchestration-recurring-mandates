@@ -8,8 +8,22 @@ public record VrpCollectionResult(
         VrpPaymentStatus status,
         String interactionId,
         Instant createdAt,
-        boolean idempotencyReplay
+        boolean idempotencyReplay,
+        String copResult,
+        String copCheckId,
+        String hitlAction
 ) {
+
+    public VrpCollectionResult(
+            String paymentId,
+            String consentId,
+            VrpPaymentStatus status,
+            String interactionId,
+            Instant createdAt,
+            boolean idempotencyReplay
+    ) {
+        this(paymentId, consentId, status, interactionId, createdAt, idempotencyReplay, null, null, null);
+    }
 
     public VrpCollectionResult {
         if (isBlank(paymentId)) {
@@ -31,6 +45,9 @@ public record VrpCollectionResult(
         paymentId = paymentId.trim();
         consentId = consentId.trim();
         interactionId = interactionId.trim();
+        copResult = (copResult == null || copResult.isBlank()) ? null : copResult.trim();
+        copCheckId = (copCheckId == null || copCheckId.isBlank()) ? null : copCheckId.trim();
+        hitlAction = (hitlAction == null || hitlAction.isBlank()) ? null : hitlAction.trim();
     }
 
     private static boolean isBlank(String value) {

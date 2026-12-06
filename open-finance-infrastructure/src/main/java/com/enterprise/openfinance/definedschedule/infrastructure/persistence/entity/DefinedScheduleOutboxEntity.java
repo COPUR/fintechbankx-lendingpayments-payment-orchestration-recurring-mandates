@@ -3,7 +3,6 @@ package com.enterprise.openfinance.definedschedule.infrastructure.persistence.en
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -28,8 +27,7 @@ public class DefinedScheduleOutboxEntity {
     @Column(name = "aggregate_id", nullable = false, length = 128)
     private String aggregateId;
 
-    @Lob
-    @Column(name = "payload_json", nullable = false)
+    @Column(name = "payload_json", nullable = false, columnDefinition = "TEXT")
     private String payloadJson;
 
     @Column(name = "ce_source", nullable = false, length = 128)

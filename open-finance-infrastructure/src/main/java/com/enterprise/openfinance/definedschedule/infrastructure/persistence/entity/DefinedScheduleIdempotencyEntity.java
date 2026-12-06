@@ -3,7 +3,6 @@ package com.enterprise.openfinance.definedschedule.infrastructure.persistence.en
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -38,8 +37,7 @@ public class DefinedScheduleIdempotencyEntity {
     @Column(name = "resource_id", nullable = false, length = 128)
     private String resourceId;
 
-    @Lob
-    @Column(name = "response_payload_json", nullable = false)
+    @Column(name = "response_payload_json", nullable = false, columnDefinition = "TEXT")
     private String responsePayloadJson;
 
     @Column(name = "created_at", nullable = false)

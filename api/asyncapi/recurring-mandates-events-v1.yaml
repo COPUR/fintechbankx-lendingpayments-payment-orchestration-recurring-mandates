@@ -223,6 +223,23 @@ components:
         occurredAt:
           type: string
           format: date-time
+        copResult:
+          type:
+            - string
+            - "null"
+          enum:
+            - match
+            - close
+            - "no"
+            - null
+        hitlAction:
+          type:
+            - string
+            - "null"
+        copCheckId:
+          type:
+            - string
+            - "null"
     AisCloudEventHeaders:
       type: object
       additionalProperties: false

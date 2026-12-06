@@ -1,5 +1,6 @@
 package com.enterprise.openfinance.acceptance;
 
+import com.enterprise.openfinance.definedschedule.domain.port.out.ScheduleBusinessDatePort;
 import com.enterprise.openfinance.runtime.RuntimeSecurityConfiguration;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -11,6 +12,8 @@ import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -31,16 +34,19 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 @SpringBootApplication(scanBasePackages = {
     "com.enterprise.openfinance.recurringpayments",
     "com.enterprise.openfinance.aisconsent",
+    "com.enterprise.openfinance.definedschedule",
     "com.enterprise.openfinance.acceptance"
 })
 @Import(RuntimeSecurityConfiguration.class)
 @EntityScan({
     "com.enterprise.openfinance.recurringpayments.infrastructure.persistence.entity",
-    "com.enterprise.openfinance.aisconsent.infrastructure.persistence.entity"
+    "com.enterprise.openfinance.aisconsent.infrastructure.persistence.entity",
+    "com.enterprise.openfinance.definedschedule.infrastructure.persistence.entity"
 })
 @EnableJpaRepositories({
     "com.enterprise.openfinance.recurringpayments.infrastructure.persistence.repository",
-    "com.enterprise.openfinance.aisconsent.infrastructure.persistence.repository"
+    "com.enterprise.openfinance.aisconsent.infrastructure.persistence.repository",
+    "com.enterprise.openfinance.definedschedule.infrastructure.persistence.repository"
 })
 public class OpfAcceptanceApplication {
 
@@ -63,6 +69,14 @@ public class OpfAcceptanceApplication {
             .build();
         decoder.setJwtValidator(RuntimeSecurityConfiguration.buildTokenValidator(ACCEPTANCE_ISSUER, ACCEPTANCE_AUDIENCE));
         return decoder;
+    }
+
+    @Bean
+    public ScheduleBusinessDatePort acceptanceScheduleDatePort() {
+        return clock -> {
+            LocalDate override = OpfScenarioState.currentAcceptanceScheduleDate();
+            return override != null ? override : LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
+        };
     }
 
     public static final class RuntimeRsaKeyring {

@@ -1,0 +1,202 @@
+# OPF Cumulative Regression Manifest — MVP-3 (v0.3)
+# Scope: MVP-1 (v0.1, 19 scenarios + 19 live smoke) + MVP-2 (v0.2 OF-J2-REVOKE, 12 scenarios + 8 live smoke) + MVP-3 (v0.3 OF-J3-COP-PAY, 8 scenarios) + JUnit unit/IT/harness tests
+
+version: MVP-3
+family: OPF
+inherits: regression/MVP-2.manifest
+cumulative_tags: (@mvp and @smoke and @opf) or (@opf and @mvp-v0.1) or (@opf and @mvp2) or (@opf and @mvp3)
+coverage_line_pct: 91.66
+
+[cucumber_scenarios]
+classpath:features/opf/01_ais_consent_lifecycle.feature:18 | Customer authorises an account-information consent | @OF-J1,@UC-OF-02,@UC-OF-03,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/02_account_information.feature:15 | Agent reads accounts, balances and transactions | @OF-J1,@UC-OF-01,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/03_single_instant_payment.feature:17 | Payment is executed and settled | @UC-OF-05,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/03_single_instant_payment.feature:25 | Replayed payment request does not pay twice | @UC-OF-05,@mvp,@mvp-v0.1,@opf,@p0,@regression | PASS
+classpath:features/opf/04_vrp_multi_payment.feature:18 | Payment within the caps executes without re-authorisation | @OF-J2,@UC-OF-06,@UC-OF-07,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/06_al_tareq_conformance_journeys.feature:14 | OF-J1 agent onboarding, AIS data aggregation, and instant consent revocation | @OF-J1,@UC-OF-02,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/06_al_tareq_conformance_journeys.feature:22 | OF-J2 recurring bills under VRP consent with caps and mandate revocation | @OF-J2,@UC-OF-06,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/06_al_tareq_conformance_journeys.feature:30 | OF-J3 corporate payroll batch with Confirmation of Payee and supplier payment | @OF-J3,@UC-OF-14,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/06_al_tareq_conformance_journeys.feature:37 | OF-J4 consented insurance policy read, quote comparison, and issuance webhook | @OF-J4,@UC-OF-15,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/06_al_tareq_conformance_journeys.feature:43 | OF-J5 FX quote and HITL-guarded remittance under Nebras v2.2 | @OF-J5,@UC-OF-17,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/07_opf_mvp_vrp_journey.feature:14 | TPP creates VRP consent, customer completes SCA, payment executes within caps, and status is visible | @OF-J2,@UC-OF-06,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/07_opf_mvp_vrp_journey.feature:22 | Pre-SCA payment is blocked while VRP consent awaits customer authorisation | @OF-J2,@UC-OF-06,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/07_opf_mvp_vrp_journey.feature:27 | Unauthenticated VRP consent request is rejected with 401 | @OF-J2,@UC-OF-06,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/07_opf_mvp_vrp_journey.feature:32 | Over-cap VRP payment is rejected with 400 | @OF-J2,@UC-OF-06,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/07_opf_mvp_vrp_journey.feature:38 | Revoked VRP consent blocks further payments with 403 | @OF-J2,@UC-OF-06,@e2e,@mvp,@mvp-v0.1,@opf,@p0,@smoke | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:19 | Customer revokes an authorised AIS consent and stops TPP access immediately | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@e2e,@mvp,@mvp-v0.2,@mvp2,@opf,@p0 | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:39 | Unusable AIS consent is refused on account read | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:40 | Unusable AIS consent is refused on account read | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:41 | Unusable AIS consent is refused on account read | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:44 | Consent permissions limit what AIS data can be read | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:52 | DPoP proof key mismatch against access token cnf.jkt is refused | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:67 | DPoP proof htm or htu mismatch is refused | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:68 | DPoP proof htm or htu mismatch is refused | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:71 | Replayed DPoP proof jti is refused | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:79 | DPoP proof ath mismatch is refused | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:94 | Missing DPoP proof or non-DPoP Bearer token is refused | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/08_of_j2_revoke_journey.feature:95 | Missing DPoP proof or non-DPoP Bearer token is refused | @OF-J2-REVOKE,@UC-OF-01,@UC-OF-02,@UC-OF-03,@mvp,@mvp-v0.2,@mvp2,@opf,@p0,@regression | PASS
+classpath:features/opf/09_of_j3_cop_pay_journey.feature:29 | Confirmation of Payee gates payment execution | @OF-J3-COP-PAY,@UC-OF-08,@UC-OF-14,@e2e,@mvp,@mvp-v0.3,@mvp3,@opf,@p0 | PASS
+classpath:features/opf/09_of_j3_cop_pay_journey.feature:30 | Confirmation of Payee gates payment execution | @OF-J3-COP-PAY,@UC-OF-08,@UC-OF-14,@e2e,@mvp,@mvp-v0.3,@mvp3,@opf,@p0 | PASS
+classpath:features/opf/09_of_j3_cop_pay_journey.feature:31 | Confirmation of Payee gates payment execution | @OF-J3-COP-PAY,@UC-OF-08,@UC-OF-14,@e2e,@mvp,@mvp-v0.3,@mvp3,@opf,@p0 | PASS
+classpath:features/opf/09_of_j3_cop_pay_journey.feature:32 | Confirmation of Payee gates payment execution | @OF-J3-COP-PAY,@UC-OF-08,@UC-OF-14,@e2e,@mvp,@mvp-v0.3,@mvp3,@opf,@p0 | PASS
+classpath:features/opf/09_of_j3_cop_pay_journey.feature:42 | Defined-schedule consent allows collection only on agreed instalment dates | @OF-J3-COP-PAY,@UC-OF-08,@UC-OF-14,@e2e,@mvp,@mvp-v0.3,@mvp3,@opf,@p0 | PASS
+classpath:features/opf/09_of_j3_cop_pay_journey.feature:43 | Defined-schedule consent allows collection only on agreed instalment dates | @OF-J3-COP-PAY,@UC-OF-08,@UC-OF-14,@e2e,@mvp,@mvp-v0.3,@mvp3,@opf,@p0 | PASS
+classpath:features/opf/09_of_j3_cop_pay_journey.feature:46 | A defined-schedule instalment cannot be collected twice | @OF-J3-COP-PAY,@UC-OF-08,@UC-OF-14,@mvp,@mvp-v0.3,@mvp3,@opf,@p0,@regression | PASS
+classpath:features/opf/09_of_j3_cop_pay_journey.feature:53 | Al Tareq OF-J3 conformance passes against the live payee check and payment | @OF-J3-COP-PAY,@UC-OF-08,@UC-OF-14,@mvp,@mvp-v0.3,@mvp3,@opf,@p0,@regression | PASS
+classpath:features/opf/adm/02_adm_d_g_technology_and_governance.feature:50 | OPF providers conform to their published OpenAPI contracts | @OF-J1,@UC-OF-02,@adm-g,@mvp,@mvp-v0.1,@opf,@p1,@regression | PASS
+classpath:features/opf/adm/02_adm_d_g_technology_and_governance.feature:55 | OPF providers conform to their published OpenAPI contracts | @OF-J1,@UC-OF-01,@adm-g,@mvp,@mvp-v0.1,@opf,@p1,@regression | PASS
+classpath:features/opf/adm/02_adm_d_g_technology_and_governance.feature:60 | OPF providers conform to their published OpenAPI contracts | @OF-J1,@UC-OF-05,@adm-g,@mvp,@mvp-v0.1,@opf,@p1,@regression | PASS
+classpath:features/opf/adm/02_adm_d_g_technology_and_governance.feature:65 | OPF providers conform to their published OpenAPI contracts | @OF-J1,@UC-OF-06,@adm-g,@mvp,@mvp-v0.1,@opf,@p1,@regression | PASS
+# total_cucumber_scenarios: 39
+
+[junit_unit_integration_contract_tests]
+open-finance-domain | com.enterprise.openfinance.aisconsent.domain.model.AisConsentTest#validatesRejectAndTerminalGuardsAndPermissions() | PASS
+open-finance-domain | com.enterprise.openfinance.aisconsent.domain.model.AisConsentTest#enforcesLifecycleTransitionsAndRefusalCodesDeterministically() | PASS
+open-finance-domain | com.enterprise.openfinance.definedschedule.domain.model.DefinedScheduleConsentTest#shouldCreateLockAuthoriseSettleAndCompleteSchedule() | PASS
+open-finance-domain | com.enterprise.openfinance.definedschedule.domain.model.DefinedScheduleConsentTest#shouldRejectInvalidExecutionAttempts() | PASS
+open-finance-domain | com.enterprise.openfinance.definedschedule.domain.model.DefinedScheduleConsentTest#shouldRejectInvalidScheduleDefinitions() | PASS
+open-finance-domain | com.enterprise.openfinance.definedschedule.domain.model.DefinedScheduleConsentTest#shouldValidateValueObjectInvariants() | PASS
+open-finance-domain | com.enterprise.openfinance.definedschedule.domain.model.DefinedScheduleConsentTest#shouldRevokePendingInstalmentsWhileKeepingSettled() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.JavaToolchainFitnessTest#enforcesJava21LtsToolchainAndRepoAdrRecord() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.command.AuthoriseVrpConsentCommandTest#shouldRejectBlankFields() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.command.AuthoriseVrpConsentCommandTest#shouldNormalizeAndValidateFields() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.command.CreateVrpConsentCommandTest#shouldRejectInvalidCreateCommand() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.command.CreateVrpConsentCommandTest#shouldCreateAndNormalizeCommand() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.command.RevokeVrpConsentCommandTest#shouldRejectInvalidRevokeCommand() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.command.RevokeVrpConsentCommandTest#shouldCreateAndNormalizeRevokeCommand() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaymentCommandTest#shouldCreateNormalizeAndHashSubmitCommand() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaymentCommandTest#shouldRejectInvalidSubmitCommand() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.exception.BusinessRuleViolationExceptionTest#shouldPreserveMessage() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.exception.ForbiddenExceptionTest#shouldPreserveMessage() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.exception.IdempotencyConflictExceptionTest#shouldPreserveMessage() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.exception.ResourceNotFoundExceptionTest#shouldPreserveMessage() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.CopDomainModelsTest#shouldExposeExceptionsAndFailClosedPort() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.CopDomainModelsTest#shouldValidateCopResultsAndCommandHashes() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpCollectionResultTest#shouldNormalizeFields() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpCollectionResultTest#shouldRejectBlankResultFields() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpCollectionResultTest#shouldExposeCollectionResult() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentStatusTest#shouldExposeActiveFlag() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentTest#shouldCreateAuthorisedConsentAndAllowRevocation() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentTest#shouldTransitionAwaitingAuthorisationToAuthorisedAndRejectRevokedAuthorisation() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentTest#shouldNormalizeFieldsOnCreate() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpConsentTest#shouldRejectInvalidConsentData() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpIdempotencyRecordTest#shouldNormalizeFields() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpIdempotencyRecordTest#shouldRejectInvalidFields() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpIdempotencyRecordTest#shouldDetectExpiry() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpOutboxEventTest#shouldRejectInvalidOutboxFields() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpOutboxEventTest#shouldCreateValidOutboxEventAndSupportNoOpPort() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpPaymentStatusTest#shouldExposeApiValues() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpPaymentTest#shouldCreateAcceptedPaymentAndExposeSuccessFlag() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpPaymentTest#shouldNormalizeAndHandleNonAcceptedStatus() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpPaymentTest#shouldRejectInvalidPaymentData() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpSettingsTest#shouldCreateValidSettings() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.model.VrpSettingsTest#shouldRejectInvalidSettings() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.query.GetVrpConsentQueryTest#shouldCreateAndNormalizeConsentQuery() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.query.GetVrpConsentQueryTest#shouldRejectInvalidConsentQuery() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.query.GetVrpPaymentQueryTest#shouldCreateAndNormalizePaymentQuery() | PASS
+open-finance-domain | com.enterprise.openfinance.recurringpayments.domain.query.GetVrpPaymentQueryTest#shouldRejectInvalidPaymentQuery() | PASS
+open-finance-application | com.enterprise.openfinance.aisconsent.application.AisConsentServiceTest#authorisesRejectsRevokesAndDetectsExpiryAndTppMismatch() | PASS
+open-finance-application | com.enterprise.openfinance.aisconsent.application.AisConsentServiceTest#createsReplaysAndRejectsIdempotencyConflicts() | PASS
+open-finance-application | com.enterprise.openfinance.aisconsent.application.AisOutboxRelayServiceTest#dispatchesAndRecordsFailures() | PASS
+open-finance-application | com.enterprise.openfinance.aisconsent.application.AisReadServiceTest#enforcesMissingAccountAndPsuOwnership() | PASS
+open-finance-application | com.enterprise.openfinance.aisconsent.application.AisReadServiceTest#listsBalancesTransactionsUsesCacheAndEnforcesRevocationFence() | PASS
+open-finance-application | com.enterprise.openfinance.definedschedule.application.DefinedScheduleConsentServiceTest#shouldHandleLifecycleIdempotencyAndOutboxFailuresCleanly() | PASS
+open-finance-application | com.enterprise.openfinance.definedschedule.application.DefinedScheduleOutboxRelayServiceTest#shouldDispatchAndMarkFailuresExplicitly() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceCopTest#shouldAcceptMatchAndCloseConfirmedPayments() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceCopTest#shouldRefuseNoMatchAndCancelledOrUnconfirmedCloseWithoutPaymentOrEvent() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldRejectSubmissionWhenConsentMissingExpiredOrCurrencyMismatch() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldRejectIdempotencyConflictForDifferentPayload() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldRejectConsentAndPaymentLookupForDifferentTpp() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldEnforceCumulativeLimit() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldEnqueueOutboxEventsAndNormalizeTraceparent() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldRejectRevokeWhenConsentMissingOrNotOwnedByTpp() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldReturnIdempotencyReplayForSamePayload() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldRequireScaBeforePaymentAndEnforceAuthoriseGuards() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldAllowOnlyOneConcurrentPaymentWhenCombinedAmountExceedsLimit() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldRejectWhenLimitExceeded() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldServeConsentFromCacheAfterFirstLoad() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldReturnEmptyWhenConsentOrPaymentMissing() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldRejectWhenConsentRevoked() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldSubmitPaymentWithinLimit() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldFailReplayWhenIdempotencyRecordReferencesMissingPayment() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.RecurringPaymentServiceTest#shouldCreateAuthorisedConsent() | PASS
+open-finance-application | com.enterprise.openfinance.recurringpayments.application.VrpOutboxRelayServiceTest#shouldDispatchAndRecordFailuresIndependently() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.rest.RecurringPaymentControllerUnitTest#shouldDeriveTppIdFromVerifiedJwtAndRejectSpoofedFinancialId() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.rest.RecurringPaymentControllerUnitTest#shouldCreateConsentAndSubmitPayment() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.rest.RecurringPaymentControllerUnitTest#shouldRevokeConsentAndReturnNoContent() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.rest.RecurringPaymentControllerUnitTest#shouldAuthoriseConsentAndEvictEtagCache() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.rest.RecurringPaymentControllerUnitTest#shouldReturnConsentAndPaymentWithEtagAndNotModified() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.rest.RecurringPaymentControllerUnitTest#shouldRejectUnsupportedAuthorizationType() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cache.InMemoryVrpIdempotencyAdapterTest#shouldEvictWhenCapacityExceeded() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cache.InMemoryVrpIdempotencyAdapterTest#shouldReturnRecordBeforeExpiryAndEvictAfter() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.definedschedule.infrastructure.rest.DefinedScheduleControllerSecurityIT#shouldEnforceDpopJwtScopesStrictDtosAndPersistFailureAuditWithoutRollback() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.definedschedule.infrastructure.persistence.DefinedScheduleConcurrencyAndOutboxIT#shouldPreventDoubleSettlementUnderParallelExecutionAndValidateOutboxAgainstAsyncApi() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.messaging.KafkaVrpOutboxBrokerPublisherTest#shouldPublishCloudEventsHeadersAndAwaitAck() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.rest.RecurringPaymentExceptionHandlerTest#shouldMapForbiddenAndNotFoundAndConflict() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.rest.RecurringPaymentExceptionHandlerTest#shouldMapBusinessRuleBadRequestAndUnexpected() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.persistence.InMemoryVrpPaymentAdapterTest#shouldSaveFindAndAggregateAcceptedAmount() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.persistence.InMemoryVrpConsentAdapterTest#shouldSaveAndFindConsent() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.persistence.VrpInfrastructureSupportTest#shouldWrapSerializationErrorsAndMarkDeadLetterAfterFiveFailures() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cache.RedisVrpIdempotencyAdapterUnitTest#shouldFailClosedWhenRedisUnavailableOnFindOrSave() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cache.RedisVrpIdempotencyAdapterUnitTest#shouldRejectIdempotencyConflictAndRecoverFromPostgres() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.aisconsent.infrastructure.persistence.AisConsentPostgresRedisOutboxIT#persistsConsentsEvictsRedisOnRevokeDispatchesOutboxAndFencesDpopReplay() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.aisconsent.infrastructure.rest.AisConsentAndAccountControllerUnitTest#exercisesConsentAccountControllersJwtBindingAndProblemDetailsHandler() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.definedschedule.infrastructure.security.RedisDpopReplayStoreTest#enforcesSetNxExAndFailsClosedOnRedisOutage() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.definedschedule.infrastructure.security.RedisDpopReplayStoreTest#inMemoryStoreDetectsReplayAndExpiresOldEntries() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.definedschedule.infrastructure.security.Rfc9449DpopValidatorTest#shouldRejectAlgorithmConfusionTamperedSignaturesAndBadBindings() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.definedschedule.infrastructure.security.Rfc9449DpopValidatorTest#shouldFailExplicitlyWhenKafkaTemplateMissingOrFutureFails() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cache.InMemoryVrpCacheAdapterTest#shouldEvictWhenCapacityExceeded() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cache.InMemoryVrpCacheAdapterTest#shouldCacheAndExpireConsentAndPayment() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cache.RedisVrpCacheAdapterUnitTest#shouldFailOpenWhenRedisCacheFailsOrContainsCorruptJson() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cop.ConfirmationOfPayeeAdaptersTest#httpAdapterParsesResponsesAndFailsClosedOnErrors() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cop.ConfirmationOfPayeeAdaptersTest#configurationAndPersistenceAndHandlersWorkFailClosed() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.cop.ConfirmationOfPayeeAdaptersTest#dryRunAdapterMatchesExactCloseAndMismatch() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.locking.InMemoryVrpLockAdapterTest#shouldExecuteCriticalSection() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.locking.RedisVrpLockAdapterUnitTest#shouldFailClosedWhenRedisUnavailableOrLockContended() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.locking.RedisVrpLockAdapterUnitTest#shouldAcquireAndReleaseWithLuaScript() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.messaging.VrpOutboxSchedulerTest#shouldDispatchBatchOnScheduleTick() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.persistence.VrpPostgresRedisOutboxIT#shouldWirePostgresAndRedisAdaptersWithoutInMemoryFallbacks() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.recurringpayments.infrastructure.persistence.VrpPostgresRedisOutboxIT#shouldPersistConsentsPaymentsIdempotencyConcurrencyAndOutboxOnPostgresAndRedis() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.runtime.RecurringMandatesRuntimeTest#extractsOnlyDpopTokensAndRejectsBearerOrUnsupportedSchemes() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.runtime.RecurringMandatesRuntimeTest#validatesIssuerAudienceAndScopeExtraction() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.runtime.RecurringMandatesRuntimeTest#enforcesRfc9449DpopProofAndCnfJktBindingInRuntimeFilter() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.runtime.RecurringMandatesRuntimeTest#resolvesPublicUrlFromEnvBaseAndGatesForwardedHeadersBehindTrustFlag() | PASS
+open-finance-infrastructure | com.enterprise.openfinance.runtime.RecurringMandatesRuntimeTest#exposesIsolatedRuntimeSpringBootApplicationMetadata() | PASS
+acceptance-tests | com.enterprise.openfinance.acceptance.AlTareqConformanceHarnessTest#rejectsMissingOrMismatchedFapiInteractionIdAndMissingNoStore() | PASS
+acceptance-tests | com.enterprise.openfinance.acceptance.AlTareqConformanceHarnessTest#validatesSeededComposeJwksWireMockMappingExists() | PASS
+acceptance-tests | com.enterprise.openfinance.acceptance.AlTareqConformanceHarnessTest#loadsAlTareqProfileAndWritesStructuredReportWithExecutionMode(Path) | PASS
+# total_junit_tests: 115
+
+[live_compose_smoke]
+smoke_opf_mvp | health | PASS | status=200
+smoke_opf_mvp | oidc_discovery | PASS | status=200
+smoke_opf_mvp | oidc_bad_secret_401 | PASS | status=401
+smoke_opf_mvp | unauthenticated_api_401 | PASS | status=401
+smoke_opf_mvp | oidc_mint_dpop_jwt | PASS | status=200 token_type=DPoP
+smoke_opf_mvp | bearer_scheme_rejected_401 | PASS | status=401 www_auth=DPoP error="dpop_auth_scheme_required"
+smoke_opf_mvp | create_vrp_consent_sca | PASS | status=201 consent_status=AwaitingAuthorisation
+smoke_opf_mvp | spoofed_financial_id_403 | PASS | status=403
+smoke_opf_mvp | pre_sca_payment_blocked_403 | PASS | status=403
+smoke_opf_mvp | customer_sca_authorise | PASS | status=200 consent_status=Authorised
+smoke_opf_mvp | initiate_vrp_payment_within_caps | PASS | status=201 paymentId=PAY-VRP-3f1b1483-0bef-4c4d-a21e-01b79bbe0a3c
+smoke_opf_mvp | payment_status_visible_get | PASS | status=200
+smoke_opf_mvp | idempotent_replay_hit | PASS | status=201 replay_id=PAY-VRP-3f1b1483-0bef-4c4d-a21e-01b79bbe0a3c
+smoke_opf_mvp | over_cap_payment_rejected_400 | PASS | status=400
+smoke_opf_mvp | revoke_consent_204 | PASS | status=204
+smoke_opf_mvp | post_revoke_blocked_403 | PASS | status=403
+smoke_opf_mvp | broker_outbox_events | PASS | evt.pay.payment.v1 high_watermark=7
+smoke_opf_mvp | restart_persistence | PASS | status=200 paymentId=PAY-VRP-3f1b1483-0bef-4c4d-a21e-01b79bbe0a3c
+smoke_opf_mvp | logs_secret_hygiene | PASS | clean
+smoke_of_j2_revoke | create_ais_consent | PASS | status=201 consentId=CONSENT-AIS-5d93e5f4-bd18-4705-a95f-1103a8e28255
+smoke_of_j2_revoke | pending_consent_403 | PASS | status=403 type=consent-pending
+smoke_of_j2_revoke | authorise_ais_consent | PASS | status=200 Authorised
+smoke_of_j2_revoke | read_accounts_cache_miss_hit | PASS | status=200 cache=MISS->HIT
+smoke_of_j2_revoke | dpop_negative_matrix | PASS | 7/7 DPoP negative checks 401
+smoke_of_j2_revoke | revoke_stops_access_immediately | PASS | status=200 Revoked -> immediate GET /accounts 403 consent-revoked
+smoke_of_j2_revoke | out_of_permission_read_403 | PASS | status=403 insufficient-permissions
+smoke_of_j2_revoke | restart_persistence_and_redis_jti | PASS | post-restart consent-revoked=403 & redis-jti-replay=401
+smoke_of_j3_cop_pay | create_vrp_consent | PASS | status=201 consentId=CONS-VRP-c9a46ce0-67d7-453a-bf14-6a23d7c9ddf3
+smoke_of_j3_cop_pay | cop_match_and_close_confirm_201 | PASS | match=201 (PAY-VRP-6541fa51-f72e-4c09-a3ae-d64f98eb65a6) & close+confirm=201
+smoke_of_j3_cop_pay | cop_cancel_409_and_nomatch_422 | PASS | close+cancel=409 & no-match=422
+smoke_of_j3_cop_pay | defined_schedule_due_off_and_duplicate | PASS | due=201 (PAY-DS-e6b37002-eeb4-4dd0-85c9-4f491efbf67c) & off=422 & dup=409
+smoke_of_j3_cop_pay | restart_persistence | PASS | post-restart VRP=200 & DS=200

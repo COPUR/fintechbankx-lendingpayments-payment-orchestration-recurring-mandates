@@ -8,8 +8,14 @@ public record VrpPaymentRequest(
 
     public record Data(
             @JsonProperty("ConsentId") String consentId,
-            @JsonProperty("InstructedAmount") Amount instructedAmount
+            @JsonProperty("InstructedAmount") Amount instructedAmount,
+            @JsonProperty("PayeeName") String payeeName,
+            @JsonProperty("PayeeIban") String payeeIban,
+            @JsonProperty("HumanConfirmation") String humanConfirmation
     ) {
+        public Data(String consentId, Amount instructedAmount) {
+            this(consentId, instructedAmount, null, null, null);
+        }
     }
 
     public record Amount(

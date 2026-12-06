@@ -20,5 +20,5 @@
   "keywords-in-logical-order": "on",
   "scenario-size": ["on", {"steps-length": {"Background": 4, "Scenario": 8}}],
   "required-tags": ["on", {"tags": ["^@(p0|p1|p2)$", "^@mvp-v\\d+\\.\\d+$"]}],
-  "allowed-tags": ["on", {"patterns": ["^@mvp2?$", "^@mvp-v\\d+\\.\\d+$", "^@(opf|cbdc|lend|evpnc|den|msf)$", "^@(p0|p1|p2)$", "^@(e2e|regression|smoke)$", "^@gap$", "^@adm-(prelim|a|b|c|d|e|f|g|h)$", "^@UC-[A-Z]+-\\d+$", "^@[A-Z]+-(J\\d+(-[A-Z0-9]+)?|S\\d+|GATE)$"]}]
+  "allowed-tags": ["on", {"patterns": ["^@mvp[23]?$", "^@mvp-v\\d+\\.\\d+$", "^@(opf|cbdc|lend|evpnc|den|msf)$", "^@(p0|p1|p2)$", "^@(e2e|regression|smoke)$", "^@gap$", "^@adm-(prelim|a|b|c|d|e|f|g|h)$", "^@UC-[A-Z]+-\\d+$", "^@[A-Z]+-(J\\d+(-[A-Z0-9]+)*|S\\d+|GATE)$"]}]
 }

@@ -46,7 +46,25 @@ public final class VrpEventPayloads {
             String currency,
             String periodKey,
             String status,
-            String occurredAt
+            String occurredAt,
+            String copResult,
+            String hitlAction,
+            String copCheckId
     ) {
+        public PaymentAcceptedPayload(
+                String eventType,
+                String paymentId,
+                String consentId,
+                String tppId,
+                String mandateId,
+                String amount,
+                String currency,
+                String periodKey,
+                String status,
+                String occurredAt
+        ) {
+            this(eventType, paymentId, consentId, tppId, mandateId, amount, currency, periodKey, status, occurredAt,
+                    null, null, null);
+        }
     }
 }
