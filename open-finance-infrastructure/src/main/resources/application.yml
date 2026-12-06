@@ -1,0 +1,40 @@
+server:
+  address: ${SERVER_ADDRESS:0.0.0.0}
+  port: ${PORT:0}
+  shutdown: graceful
+
+spring:
+  application:
+    name: recurring-mandates-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  kafka:
+    producer:
+      properties:
+        max.block.ms: 5000
+
+openfinance:
+  public-base-url: ${PUBLIC_BASE_URL:}
+  trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
+  recurringpayments:
+    storage-mode: ${OPENFINANCE_STORAGE_MODE:postgres-redis}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    console: '{"ts":"%d{ISO8601}","level":"%p","logger":"%c{1}","traceparent":"%X{traceparent:-}","msg":"%m"}%n'

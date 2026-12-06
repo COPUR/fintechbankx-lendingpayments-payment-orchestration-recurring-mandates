@@ -1,5 +1,6 @@
 package com.enterprise.openfinance.recurringpayments.domain.port.in;
 
+import com.enterprise.openfinance.recurringpayments.domain.command.AuthoriseVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.CreateVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.RevokeVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaymentCommand;
@@ -14,6 +15,8 @@ import java.util.Optional;
 public interface RecurringPaymentUseCase {
 
     VrpConsent createConsent(CreateVrpConsentCommand command);
+
+    VrpConsent authoriseConsent(AuthoriseVrpConsentCommand command);
 
     Optional<VrpConsent> getConsent(GetVrpConsentQuery query);
 

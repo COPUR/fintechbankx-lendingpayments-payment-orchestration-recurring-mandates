@@ -111,6 +111,14 @@ public final class VrpConsentBuilder {
         return "00-" + HexFormat.of().formatHex(trace) + "-" + HexFormat.of().formatHex(span) + "-01";
     }
 
+    public static String dpopJwkThumbprint() {
+        try {
+            return DPOP_EC_KEY.computeThumbprint().toString();
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to compute DPoP JWK thumbprint", ex);
+        }
+    }
+
     public static String issueDpopProof(String method, String htu, String accessToken) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

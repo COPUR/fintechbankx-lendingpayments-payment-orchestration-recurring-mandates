@@ -1,5 +1,6 @@
 package com.enterprise.openfinance.acceptance;
 
+import com.enterprise.openfinance.runtime.RuntimeSecurityConfiguration;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -12,30 +13,32 @@ import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
-import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Acceptance Spring Boot host wiring real recurringpayments persistence, Redis cache/locks,
- * Kafka outbox publisher, and cryptographic RSA OAuth2 verification.
+ * Kafka outbox publisher, and the production RuntimeSecurityConfiguration DPoP/JWT chain.
  */
 @SpringBootApplication(scanBasePackages = {
     "com.enterprise.openfinance.recurringpayments",
     "com.enterprise.openfinance.acceptance"
 })
+@Import(RuntimeSecurityConfiguration.class)
 @EntityScan("com.enterprise.openfinance.recurringpayments.infrastructure.persistence.entity")
 @EnableJpaRepositories("com.enterprise.openfinance.recurringpayments.infrastructure.persistence.repository")
 public class OpfAcceptanceApplication {
+
+    private static final String ACCEPTANCE_ISSUER = "https://opf-acceptance.local";
+    private static final String ACCEPTANCE_AUDIENCE = "open-finance-vrp";
 
     @Bean
     public RuntimeRsaKeyring acceptanceRsaKeyring() throws Exception {
@@ -46,41 +49,13 @@ public class OpfAcceptanceApplication {
     }
 
     @Bean
+    @Primary
     public JwtDecoder acceptanceJwtDecoder(RuntimeRsaKeyring keyring) {
-        return NimbusJwtDecoder.withPublicKey(keyring.publicKey())
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(keyring.publicKey())
             .signatureAlgorithm(SignatureAlgorithm.RS256)
             .build();
-    }
-
-    @Bean
-    public SecurityFilterChain acceptanceSecurityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder) throws Exception {
-        BearerTokenResolver bearerOrDpop = request -> {
-            String auth = request.getHeader("Authorization");
-            if (auth == null || auth.isBlank()) {
-                return null;
-            }
-            if (auth.startsWith("DPoP ")) {
-                String tok = auth.substring("DPoP ".length()).trim();
-                return tok.isEmpty() ? null : tok;
-            }
-            if (auth.startsWith("Bearer ")) {
-                String tok = auth.substring("Bearer ".length()).trim();
-                return tok.isEmpty() ? null : tok;
-            }
-            return null;
-        };
-
-        return http
-            .csrf(AbstractHttpConfigurer::disable)
-            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                .requestMatchers("/open-finance/v1/vrp/**").authenticated()
-                .anyRequest().denyAll())
-            .oauth2ResourceServer(oauth2 -> oauth2
-                .bearerTokenResolver(bearerOrDpop)
-                .jwt(jwt -> jwt.decoder(jwtDecoder)))
-            .build();
+        decoder.setJwtValidator(RuntimeSecurityConfiguration.buildTokenValidator(ACCEPTANCE_ISSUER, ACCEPTANCE_AUDIENCE));
+        return decoder;
     }
 
     public static final class RuntimeRsaKeyring {
@@ -100,9 +75,14 @@ public class OpfAcceptanceApplication {
             try {
                 Instant now = Instant.now();
                 JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                    .issuer(ACCEPTANCE_ISSUER)
+                    .audience(ACCEPTANCE_AUDIENCE)
                     .subject(subject)
+                    .claim("client_id", subject)
+                    .claim("tpp_id", subject)
                     .claim("scope", scope)
                     .claim("roles", List.of("ROLE_PARTICIPANT"))
+                    .claim("cnf", Map.of("jkt", VrpConsentBuilder.dpopJwkThumbprint()))
                     .issueTime(Date.from(now))
                     .notBeforeTime(Date.from(now.minusSeconds(5)))
                     .expirationTime(Date.from(now.plusSeconds(600)))

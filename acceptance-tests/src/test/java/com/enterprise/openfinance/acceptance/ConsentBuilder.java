@@ -187,6 +187,16 @@ public final class ConsentBuilder {
     }
 
     public String buildWireMockMapping(String method, String urlPath, int status, String jsonBody) {
+        return buildWireMockFapiMapping(method, urlPath, status, jsonBody, null);
+    }
+
+    public String buildWireMockFapiMapping(
+        String method,
+        String urlPath,
+        int status,
+        String jsonBody,
+        String interactionId
+    ) {
         ObjectNode root = MAPPER.createObjectNode();
         ObjectNode req = root.putObject("request");
         req.put("method", method);
@@ -195,6 +205,10 @@ public final class ConsentBuilder {
         resp.put("status", status);
         ObjectNode headers = resp.putObject("headers");
         headers.put("Content-Type", "application/json");
+        headers.put("Cache-Control", "no-store");
+        if (interactionId != null && !interactionId.isBlank()) {
+            headers.put("X-FAPI-Interaction-ID", interactionId);
+        }
         resp.put("body", jsonBody);
         return root.toString();
     }

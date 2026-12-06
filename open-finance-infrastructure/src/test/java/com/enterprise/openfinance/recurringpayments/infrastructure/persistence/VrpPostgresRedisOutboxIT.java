@@ -3,6 +3,7 @@ package com.enterprise.openfinance.recurringpayments.infrastructure.persistence;
 import com.enterprise.openfinance.recurringpayments.VrpTestApplication;
 import com.enterprise.openfinance.recurringpayments.application.VrpEventPayloads;
 import com.enterprise.openfinance.recurringpayments.application.VrpOutboxRelayService;
+import com.enterprise.openfinance.recurringpayments.domain.command.AuthoriseVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.CreateVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.RevokeVrpConsentCommand;
 import com.enterprise.openfinance.recurringpayments.domain.command.SubmitVrpPaymentCommand;
@@ -198,6 +199,25 @@ class VrpPostgresRedisOutboxIT {
         String validTraceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
         Instant expiresAt = Instant.now().plus(30, ChronoUnit.DAYS);
 
+        VrpConsent awaitingSca = useCase.createConsent(new CreateVrpConsentCommand(
+                "TPP-VRP-IT",
+                "PSU-VRP-001",
+                new BigDecimal("250.00"),
+                "AED",
+                expiresAt,
+                validTraceparent,
+                true
+        ));
+        assertThat(awaitingSca.status()).isEqualTo(VrpConsentStatus.AWAITING_AUTHORISATION);
+        VrpConsent authorisedSca = useCase.authoriseConsent(new AuthoriseVrpConsentCommand(
+                awaitingSca.consentId(),
+                "TPP-VRP-IT",
+                "PSU-VRP-001",
+                "SCA-IT-1",
+                validTraceparent
+        ));
+        assertThat(authorisedSca.status()).isEqualTo(VrpConsentStatus.AUTHORISED);
+
         VrpConsent consent = useCase.createConsent(new CreateVrpConsentCommand(
                 "TPP-VRP-IT",
                 "PSU-VRP-001",
@@ -335,10 +355,10 @@ class VrpPostgresRedisOutboxIT {
         assertThat(summary.failed()).isZero();
         assertThat(outboxJpaRepository.findAll()).allMatch(row -> "DISPATCHED".equals(row.getStatus()));
 
-        validateSentRecordsAgainstAsyncApi(sentRecords, consent.consentId());
+        validateSentRecordsAgainstAsyncApi(sentRecords, java.util.Set.of(awaitingSca.consentId(), consent.consentId()));
     }
 
-    private void validateSentRecordsAgainstAsyncApi(List<ProducerRecord<String, String>> records, String expectedMandateId)
+    private void validateSentRecordsAgainstAsyncApi(List<ProducerRecord<String, String>> records, Set<String> expectedMandateIds)
             throws Exception {
         Path asyncApiPath = Path.of("..", "api", "asyncapi", "recurring-mandates-events-v1.yaml");
         if (!Files.exists(asyncApiPath)) {
@@ -365,7 +385,7 @@ class VrpPostgresRedisOutboxIT {
             assertThat(headers.get("ce_source")).isEqualTo(VrpEventPayloads.CE_SOURCE);
             assertThat(headers.get("ce_type")).isEqualTo(rec.topic());
             assertThat(headers.get("traceparent")).matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-01$");
-            assertThat(headers.get("mandateid")).isEqualTo(expectedMandateId);
+            assertThat(expectedMandateIds).contains(headers.get("mandateid"));
 
             JsonNode channel = asyncApi.get("channels").get(rec.topic());
             assertThat(channel).isNotNull();
@@ -397,7 +417,16 @@ class VrpPostgresRedisOutboxIT {
             props.fieldNames().forEachRemaining(allowed::add);
             Iterator<String> actualFields = json.fieldNames();
             while (actualFields.hasNext()) {
-                assertThat(allowed).contains(actualFields.next());
+                String fieldName = actualFields.next();
+                assertThat(allowed).contains(fieldName);
+                JsonNode fieldSchema = props.get(fieldName);
+                if (fieldSchema != null && fieldSchema.has("enum") && !json.get(fieldName).isNull()) {
+                    List<String> allowedValues = new ArrayList<>();
+                    fieldSchema.get("enum").forEach(val -> allowedValues.add(val.asText()));
+                    assertThat(allowedValues)
+                            .as("Enum mismatch for %s=%s", fieldName, json.get(fieldName).asText())
+                            .contains(json.get(fieldName).asText());
+                }
             }
         }
     }

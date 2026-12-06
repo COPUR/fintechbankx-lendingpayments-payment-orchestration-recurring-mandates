@@ -74,6 +74,45 @@ paths:
           description: Consent revoked
         '404':
           description: Consent not found
+  /payment-consents/{consentId}/authorise:
+    post:
+      summary: Authorise recurring mandate consent via customer SCA
+      operationId: authoriseRecurringConsent
+      security:
+        - bearerAuth: []
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+        - name: consentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthoriseConsentRequest'
+      responses:
+        '200':
+          description: Consent authorised
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentResponse'
+        '400':
+          description: Invalid request or missing required headers
+        '401':
+          description: Unauthorized or invalid DPoP proof
+        '403':
+          description: Consent revoked, expired, or participant/PSU mismatch
+        '404':
+          description: Consent not found
+        '409':
+          description: Concurrent modification conflict
   /payments:
     post:
       summary: Execute recurring payment under mandate
@@ -124,6 +163,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    dpopAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: RFC 9449 sender-constrained DPoP access token (`DPoP <jwt>`)
   parameters:
     InteractionId:
       name: x-fapi-interaction-id
@@ -149,6 +193,12 @@ components:
       required: true
       schema:
         type: string
+    FinancialId:
+      name: x-fapi-financial-id
+      in: header
+      required: false
+      schema:
+        type: string
   schemas:
     CreateConsentRequest:
       type: object
@@ -167,6 +217,32 @@ components:
             ExpirationDateTime:
               type: string
               format: date-time
+            RequireSca:
+              type: boolean
+            PsuId:
+              type: string
+            Limit:
+              type: object
+              properties:
+                Amount:
+                  type: string
+                Currency:
+                  type: string
+            ExpiryDateTime:
+              type: string
+              format: date-time
+    AuthoriseConsentRequest:
+      type: object
+      required: [Data]
+      properties:
+        Data:
+          type: object
+          required: [PsuId, ScaAuthReference]
+          properties:
+            PsuId:
+              type: string
+            ScaAuthReference:
+              type: string
     ExecutePaymentRequest:
       type: object
       required: [Data]
@@ -195,6 +271,26 @@ components:
               type: string
             Status:
               type: string
+            Limit:
+              type: object
+              properties:
+                Amount:
+                  type: string
+                Currency:
+                  type: string
+            ExpiryDateTime:
+              type: string
+              format: date-time
+            RevokedAt:
+              type: string
+              format: date-time
+        Links:
+          type: object
+          properties:
+            Self:
+              type: string
+        Meta:
+          type: object
     PaymentResponse:
       type: object
       properties:
@@ -203,5 +299,27 @@ components:
           properties:
             PaymentId:
               type: string
+            ConsentId:
+              type: string
             Status:
               type: string
+            InstructedAmount:
+              type: object
+              properties:
+                Amount:
+                  type: string
+                Currency:
+                  type: string
+            CreationDateTime:
+              type: string
+              format: date-time
+        Links:
+          type: object
+          properties:
+            Self:
+              type: string
+        Meta:
+          type: object
+          properties:
+            IdempotencyReplay:
+              type: boolean

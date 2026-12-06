@@ -38,6 +38,49 @@ class VrpConsentTest {
     }
 
     @Test
+    void shouldTransitionAwaitingAuthorisationToAuthorisedAndRejectRevokedAuthorisation() {
+        VrpConsent awaiting = new VrpConsent(
+                "CONS-VRP-SCA",
+                "TPP-001",
+                "PSU-001",
+                new BigDecimal("1000.00"),
+                "AED",
+                VrpConsentStatus.AWAITING_AUTHORISATION,
+                Instant.parse("2099-01-01T00:00:00Z"),
+                null
+        );
+
+        assertThat(awaiting.isAwaitingAuthorisation()).isTrue();
+        assertThat(awaiting.isActive(Instant.parse("2026-02-09T00:00:00Z"))).isFalse();
+        assertThat(VrpConsentStatus.AWAITING_AUTHORISATION.apiValue()).isEqualTo("AwaitingAuthorisation");
+        assertThat(VrpConsentStatus.AWAITING_AUTHORISATION.isUsable()).isFalse();
+
+        VrpConsent authorised = awaiting.authorise();
+        assertThat(authorised.status()).isEqualTo(VrpConsentStatus.AUTHORISED);
+        assertThat(authorised.isAwaitingAuthorisation()).isFalse();
+        assertThat(authorised.isActive(Instant.parse("2026-02-09T00:00:00Z"))).isTrue();
+
+        VrpConsent revoked = awaiting.revoke(Instant.parse("2026-02-09T10:00:00Z"));
+        assertThatThrownBy(revoked::authorise)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Revoked");
+
+        VrpConsent expired = new VrpConsent(
+                "CONS-VRP-EXP",
+                "TPP-001",
+                "PSU-001",
+                new BigDecimal("1000.00"),
+                "AED",
+                VrpConsentStatus.EXPIRED,
+                Instant.parse("2025-01-01T00:00:00Z"),
+                null
+        );
+        assertThatThrownBy(expired::authorise)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("expired");
+    }
+
+    @Test
     void shouldNormalizeFieldsOnCreate() {
         VrpConsent consent = new VrpConsent(
                 " CONS-VRP-001 ",

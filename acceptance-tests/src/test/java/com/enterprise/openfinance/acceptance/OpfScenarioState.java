@@ -69,6 +69,8 @@ public class OpfScenarioState {
     private final Map<String, ConsentRecord> consents = new HashMap<>();
     private final Map<String, BigDecimal> vrpPerPaymentCaps = new HashMap<>();
     private final Map<String, String> paymentAliasesToIds = new HashMap<>();
+    private final Map<String, AlTareqConformanceHarness.JourneyConformanceResult> scenarioConformanceResults =
+        new HashMap<>();
     private final List<CapturedCloudEvent> capturedEvents = new ArrayList<>();
 
     private KafkaConsumer<String, String> kafkaConsumer;
@@ -107,6 +109,7 @@ public class OpfScenarioState {
         this.consents.clear();
         this.vrpPerPaymentCaps.clear();
         this.paymentAliasesToIds.clear();
+        this.scenarioConformanceResults.clear();
         this.capturedEvents.clear();
         this.tppClientId = "tpp-agent-1";
         this.tppRole = "BDSP";
@@ -204,6 +207,10 @@ public class OpfScenarioState {
         return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, value, Duration.ofMinutes(15)));
     }
 
+    public void redisDelete(String key) {
+        redisTemplate.delete(key);
+    }
+
     public void dispatchVrpOutbox() {
         VrpOutboxRelayService.RelaySummary summary = vrpOutboxRelayService.dispatchPendingBatch(100);
         assertEquals(0, summary.failed(), "VRP outbox dispatch failures detected");
@@ -264,12 +271,68 @@ public class OpfScenarioState {
         return executeHttp(builder.POST(HttpRequest.BodyPublishers.ofString(body)).build());
     }
 
+    public HttpResponse<String> callBootDelete(String path) {
+        String fullUrl = bootBaseUrl() + path;
+        String htu = fullUrl.contains("?") ? fullUrl.substring(0, fullUrl.indexOf('?')) : fullUrl;
+        String token = keyring.issueJwt(tppClientId, "payments:consents:write payments:execute payments:read");
+        String dpop = VrpConsentBuilder.issueDpopProof("DELETE", htu, token);
+        this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
+
+        HttpRequest req = HttpRequest.newBuilder(URI.create(fullUrl))
+            .timeout(Duration.ofSeconds(10))
+            .header("Authorization", "DPoP " + token)
+            .header("DPoP", dpop)
+            .header("X-FAPI-Interaction-ID", this.lastTraceparent)
+            .header("x-fapi-financial-id", tppClientId)
+            .DELETE()
+            .build();
+        return executeHttp(req);
+    }
+
     public HttpResponse<String> callBootUnauthenticated(String method, String path) {
         HttpRequest req = HttpRequest.newBuilder(URI.create(bootBaseUrl() + path))
             .timeout(Duration.ofSeconds(10))
             .method(method.toUpperCase(Locale.ROOT), HttpRequest.BodyPublishers.noBody())
             .build();
         return executeHttp(req);
+    }
+
+    public HttpResponse<String> callBootUnauthenticatedPost(String path, String body) {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(bootBaseUrl() + path))
+            .timeout(Duration.ofSeconds(10))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+        return executeHttp(req);
+    }
+
+    public HttpResponse<String> callBootGet(String path) {
+        String fullUrl = bootBaseUrl() + path;
+        String token = keyring.issueJwt(tppClientId, "payments:consents:write payments:execute payments:read");
+        String dpop = VrpConsentBuilder.issueDpopProof("GET", fullUrl, token);
+        this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
+
+        HttpRequest req = HttpRequest.newBuilder(URI.create(fullUrl))
+            .timeout(Duration.ofSeconds(10))
+            .header("Authorization", "DPoP " + token)
+            .header("DPoP", dpop)
+            .header("X-FAPI-Interaction-ID", this.lastTraceparent)
+            .header("x-fapi-financial-id", tppClientId)
+            .GET()
+            .build();
+        return executeHttp(req);
+    }
+
+    public String getLastTraceparent() {
+        return lastTraceparent;
+    }
+
+    public void recordScenarioConformanceResult(AlTareqConformanceHarness.JourneyConformanceResult result) {
+        scenarioConformanceResults.put(result.journeyId(), result);
+    }
+
+    public AlTareqConformanceHarness.JourneyConformanceResult getScenarioConformanceResult(String journeyId) {
+        return scenarioConformanceResults.get(journeyId);
     }
 
     public HttpResponse<String> callWireMock(
@@ -279,10 +342,28 @@ public class OpfScenarioState {
         String idempotencyKey,
         String body
     ) {
+        return callWireMockWithInteractionId(
+            method,
+            path,
+            consentId,
+            idempotencyKey,
+            body,
+            VrpConsentBuilder.nonZeroTraceparent()
+        );
+    }
+
+    public HttpResponse<String> callWireMockWithInteractionId(
+        String method,
+        String path,
+        String consentId,
+        String idempotencyKey,
+        String body,
+        String interactionId
+    ) {
         String fullUrl = wireMockBaseUrl() + path;
         String token = keyring.issueJwt(tppClientId, "accounts:read payments:execute consent:write");
         String dpop = VrpConsentBuilder.issueDpopProof(method, fullUrl, token);
-        this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
+        this.lastTraceparent = interactionId;
 
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(fullUrl))
             .timeout(Duration.ofSeconds(10))

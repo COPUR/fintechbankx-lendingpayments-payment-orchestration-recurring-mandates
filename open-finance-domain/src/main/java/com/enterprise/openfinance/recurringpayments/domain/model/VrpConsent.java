@@ -47,12 +47,23 @@ public record VrpConsent(
         return tppId.equals(candidateTppId);
     }
 
+    public boolean isAwaitingAuthorisation() {
+        return status == VrpConsentStatus.AWAITING_AUTHORISATION;
+    }
+
     public boolean isActive(Instant now) {
         return status == VrpConsentStatus.AUTHORISED && expiresAt.isAfter(now);
     }
 
     public boolean isRevoked() {
         return status == VrpConsentStatus.REVOKED;
+    }
+
+    public VrpConsent authorise() {
+        if (isRevoked() || status == VrpConsentStatus.EXPIRED) {
+            throw new IllegalStateException("Revoked or expired consent cannot be authorised");
+        }
+        return new VrpConsent(consentId, tppId, psuId, maxAmount, currency, VrpConsentStatus.AUTHORISED, expiresAt, revokedAt);
     }
 
     public VrpConsent revoke(Instant at) {

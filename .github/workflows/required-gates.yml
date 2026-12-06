@@ -138,3 +138,18 @@ jobs:
               cat gitleaks-report.json
               exit 1
             }
+
+      - name: Validate Twelve-Factor Compose & Dockerfile hygiene
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s .env.example
+          test -s Dockerfile
+          test -s docker-entrypoint.sh
+          test -s docker-compose.yml
+          docker compose config --quiet
+          grep -q 'HOST_PORT:-18400' docker-compose.yml
+          grep -q 'mem_limit:' docker-compose.yml
+          grep -q 'healthcheck:' docker-compose.yml
+          grep -q 'SIGTERM' docker-entrypoint.sh
+          ! grep -nE ':latest\b' Dockerfile docker-compose.yml

@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/.well-known/jwks.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store"
+    },
+    "body": "{\"keys\": [{\"kty\": \"RSA\", \"use\": \"sig\", \"alg\": \"RS256\", \"kid\": \"al-tareq-local-1\", \"n\": \"0jQFYMpaetitxExQvUwBXlhafqYKxRp8aHWUoqwWqBjUi7GXw0ZAa-FQ8d0eoTYJD4OZWT9qgq66nk9oT6WlCJFDQd_GywSLrVeqgv5EwgkK-X085jTlhEnxAwbYYYzTqhfRMF_cjgGFn1LR-an3xCGy6RzbySUl_LZ4ZK-9wRjJNz-LHXZ06ei_5r3TUhxAg8mMAEiB6OBqElH8xdRN3lM9XH2oM7VX_Js2_dTcRSZudT7WEm0cRyfkB-kRXsQY8FC2V8gUogdnY5k2GCYh9wNmK7Y5hLtz7KRiSXdg83wduDbSDOXc65perv62rjG1RpXuvpt7IooNuYVRcq6v5w\", \"e\": \"AQAB\"}]}"
+  }
+}
