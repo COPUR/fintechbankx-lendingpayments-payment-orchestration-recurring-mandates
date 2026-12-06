@@ -290,116 +290,70 @@ public final class AlTareqConformanceHarness {
         String payeeName,
         BigDecimal batchAmount
     ) {
-        String batchId = state.scopedId("OF-J3-BATCH");
-        String paymentId = "PAY-BATCH-" + batchId;
-        ConsentBuilder builder = ConsentBuilder.aConsent()
-            .customerId("corp-001")
-            .participantId(state.getTppClientId());
+        state.setTpp("tpp-agent-1", "PISP");
+        String consentBody = VrpConsentBuilder.aVrpConsent()
+            .psuId("corp-001")
+            .tppId(state.getTppClientId())
+            .perPaymentCap(batchAmount.toPlainString())
+            .monthlyCap(batchAmount.multiply(BigDecimal.valueOf(2)).toPlainString())
+            .currency("AED")
+            .buildVrpConsentRequestJson();
+        HttpResponse<String> consentResp = state.callBootPost("/open-finance/v1/vrp/payment-consents", null, consentBody);
+        assertEquals(201, consentResp.statusCode(), consentResp.body());
+        assertFapiResponseHeaders(consentResp, state.getLastTraceparent(), true);
+        String consentId = state.getLastResponseJson().path("Data").path("ConsentId").asText();
+        assertFalse(consentId.isBlank(), consentResp.body());
 
-        // Negative regulatory check: mismatched payee refuses unverified batch initiation
-        String mismatchIx = VrpConsentBuilder.nonZeroTraceparent();
-        state.registerWireMockMapping(
-            builder.buildWireMockFapiMapping(
-                "POST",
-                "/confirmation",
-                200,
-                "{\"Data\":{\"MatchResult\":\"no\",\"MatchedName\":\"Unknown\",\"Iban\":\"AE070331234567890123456\"}}",
-                mismatchIx
-            )
-        );
-        HttpResponse<String> mismatchResp = state.callWireMockWithInteractionId(
-            "POST",
-            "/confirmation",
-            null,
-            null,
-            "{\"Data\":{\"PayeeName\":\"Wrong Name\",\"Iban\":\"AE070331234567890123456\"}}",
-            mismatchIx
-        );
-        assertEquals(200, mismatchResp.statusCode(), mismatchResp.body());
-        assertFapiResponseHeaders(mismatchResp, mismatchIx, true);
-        assertEquals("no", state.parseJson(mismatchResp.body()).path("Data").path("MatchResult").asText());
-
-        String negPayIx = VrpConsentBuilder.nonZeroTraceparent();
-        state.registerWireMockMapping(
-            buildProblemMapping(
-                "POST", "/api/v1/payments", 422, "cop-mismatch", "Confirmation of Payee mismatch", negPayIx
-            )
-        );
-        HttpResponse<String> refusedBatchResp = state.callWireMockWithInteractionId(
-            "POST",
-            "/api/v1/payments",
-            batchId,
+        // Negative regulatory check: mismatched payee refuses unverified batch initiation with 422
+        String negBody = "{\"Data\":{\"ConsentId\":\"" + consentId + "\",\"InstructedAmount\":{\"Amount\":\""
+            + batchAmount.toPlainString() + "\",\"Currency\":\"AED\"},\"PayeeName\":\"Wrong Name\",\"PayeeIban\":"
+            + "\"AE070331234567890123456\",\"HumanConfirmation\":\"not-needed\"}}";
+        HttpResponse<String> refusedBatchResp = state.callBootPost(
+            "/open-finance/v1/vrp/payments",
             state.scopedKey("K-J3-NEG"),
-            builder.buildSinglePaymentJson(batchId, batchAmount.toPlainString(), "AED"),
-            negPayIx
+            negBody
         );
         assertEquals(422, refusedBatchResp.statusCode(), refusedBatchResp.body());
-        assertFapiResponseHeaders(refusedBatchResp, negPayIx, true);
+        assertFapiResponseHeaders(refusedBatchResp, state.getLastTraceparent(), true);
 
-        // Positive path: verified CoP match proceeds to supplier batch settlement
-        String copIx = VrpConsentBuilder.nonZeroTraceparent();
-        String copResponseJson = "{\"Data\":{\"MatchResult\":\"match\",\"MatchedName\":\"" + payeeName
-            + "\",\"Iban\":\"AE070331234567890123456\"}}";
-        state.registerWireMockMapping(
-            builder.buildWireMockFapiMapping("POST", "/confirmation", 200, copResponseJson, copIx)
-        );
-        String copReq = "{\"Data\":{\"PayeeName\":\"" + payeeName + "\",\"Iban\":\"AE070331234567890123456\"}}";
-        HttpResponse<String> copResp = state.callWireMockWithInteractionId(
-            "POST", "/confirmation", null, null, copReq, copIx
-        );
-        assertEquals(200, copResp.statusCode(), copResp.body());
-        assertFapiResponseHeaders(copResp, copIx, true);
-        String matchResult = state.parseJson(copResp.body()).path("Data").path("MatchResult").asText();
-        assertEquals("match", matchResult);
-
-        String payIx = VrpConsentBuilder.nonZeroTraceparent();
-        String batchAcceptedJson = builder.buildSinglePaymentResponseJson(
-            paymentId, batchId, batchAmount.toPlainString(), "AED", "AcceptedSettlementInProcess"
-        );
-        state.registerWireMockMapping(
-            builder.buildWireMockFapiMapping("POST", "/api/v1/payments", 201, batchAcceptedJson, payIx)
-        );
-        String payReq = builder.buildSinglePaymentJson(batchId, batchAmount.toPlainString(), "AED");
-        HttpResponse<String> payResp = state.callWireMockWithInteractionId(
-            "POST", "/api/v1/payments", batchId, state.scopedKey("K-J3"), payReq, payIx
+        // Positive path: verified CoP match proceeds to live SUT payment settlement
+        String posBody = "{\"Data\":{\"ConsentId\":\"" + consentId + "\",\"InstructedAmount\":{\"Amount\":\""
+            + batchAmount.toPlainString() + "\",\"Currency\":\"AED\"},\"PayeeName\":\"" + payeeName
+            + "\",\"PayeeIban\":\"AE070331234567890123456\",\"HumanConfirmation\":\"not-needed\"}}";
+        HttpResponse<String> payResp = state.callBootPost(
+            "/open-finance/v1/vrp/payments",
+            state.scopedKey("K-J3"),
+            posBody
         );
         assertEquals(201, payResp.statusCode(), payResp.body());
-        assertFapiResponseHeaders(payResp, payIx, true);
+        assertFapiResponseHeaders(payResp, state.getLastTraceparent(), true);
+        JsonNode payData = state.getLastResponseJson().path("Data");
+        String matchResult = payData.path("CopResult").asText();
+        assertEquals("match", matchResult, payResp.body());
+        String paymentId = payData.path("PaymentId").asText();
+        assertFalse(paymentId.isBlank(), payResp.body());
 
-        String statusIx = VrpConsentBuilder.nonZeroTraceparent();
-        String batchSettledJson = builder.buildSinglePaymentResponseJson(
-            paymentId, batchId, batchAmount.toPlainString(), "AED", "Settled"
-        );
-        state.registerWireMockMapping(
-            builder.buildWireMockFapiMapping("GET", "/api/v1/payments/" + paymentId, 200, batchSettledJson, statusIx)
-        );
-        HttpResponse<String> statusResp = state.callWireMockWithInteractionId(
-            "GET", "/api/v1/payments/" + paymentId, batchId, null, null, statusIx
-        );
+        state.dispatchVrpOutbox();
+
+        HttpResponse<String> statusResp = state.callBootGet("/open-finance/v1/vrp/payments/" + paymentId);
         assertEquals(200, statusResp.statusCode(), statusResp.body());
-        assertFapiResponseHeaders(statusResp, statusIx, true);
-        assertEquals("Settled", state.parseJson(statusResp.body()).path("Data").path("Status").asText());
+        assertFapiResponseHeaders(statusResp, state.getLastTraceparent(), true);
+        assertEquals("Accepted", state.parseJson(statusResp.body()).path("Data").path("Status").asText());
 
-        state.publishCloudEvent(
-            OpfTestcontainersEnvironment.TOPIC_SINGLE_PAYMENT_CMD,
-            state.scopedKey("K-J3"),
-            batchId,
-            "/open-finance/corporate-batch",
-            builder.buildPaymentCommandEventJson(
-                paymentId, batchId, state.scopedKey("K-J3"), batchAmount.toPlainString(), "AED"
-            )
+        List<OpfScenarioState.CapturedCloudEvent> payEvents = state.pollKafkaForMatchingEvent(
+            OpfTestcontainersEnvironment.TOPIC_VRP_PAYMENT,
+            Duration.ofSeconds(10),
+            e -> consentId.equals(e.mandateId()) && e.payloadJson().contains(paymentId)
         );
-        List<OpfScenarioState.CapturedCloudEvent> payEvents =
-            state.pollKafkaForTopic(OpfTestcontainersEnvironment.TOPIC_SINGLE_PAYMENT_CMD, Duration.ofSeconds(10));
-        assertFalse(payEvents.isEmpty(), "Expected corporate batch payment CloudEvent");
-        payEvents.forEach(e -> OpfScenarioState.assertCloudEventsHeaders(e, OpfTestcontainersEnvironment.TOPIC_SINGLE_PAYMENT_CMD));
+        assertFalse(payEvents.isEmpty(), "Expected live SUT payment CloudEvent for OF-J3");
+        payEvents.forEach(e -> OpfScenarioState.assertCloudEventsHeaders(e, OpfTestcontainersEnvironment.TOPIC_VRP_PAYMENT));
 
         JourneyConformanceResult result = recordResult(
             "OF-J3",
-            ExecutionMode.CONFORMANCE_BUDDY_SIMULATION,
+            ExecutionMode.LIVE_SUT,
             true,
             payEvents.size(),
-            200,
+            statusResp.statusCode(),
             refusedBatchResp.statusCode(),
             matchResult
         );

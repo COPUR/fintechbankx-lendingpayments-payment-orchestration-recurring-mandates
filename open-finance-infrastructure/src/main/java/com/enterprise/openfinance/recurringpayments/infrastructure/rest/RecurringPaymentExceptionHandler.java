@@ -1,8 +1,12 @@
 package com.enterprise.openfinance.recurringpayments.infrastructure.rest;
 
 import com.enterprise.openfinance.recurringpayments.domain.exception.BusinessRuleViolationException;
+import com.enterprise.openfinance.recurringpayments.domain.exception.CopUnavailableException;
 import com.enterprise.openfinance.recurringpayments.domain.exception.ForbiddenException;
 import com.enterprise.openfinance.recurringpayments.domain.exception.IdempotencyConflictException;
+import com.enterprise.openfinance.recurringpayments.domain.exception.PayeeConfirmationCancelledException;
+import com.enterprise.openfinance.recurringpayments.domain.exception.PayeeConfirmationRequiredException;
+import com.enterprise.openfinance.recurringpayments.domain.exception.PayeeVerificationFailedException;
 import com.enterprise.openfinance.recurringpayments.domain.exception.ResourceNotFoundException;
 import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,6 +62,60 @@ public class RecurringPaymentExceptionHandler {
                 .body(VrpErrorResponse.of("BUSINESS_RULE_VIOLATION", exception.getMessage(), interactionId(request)));
     }
 
+    @ExceptionHandler(PayeeVerificationFailedException.class)
+    public ResponseEntity<VrpErrorResponse> handlePayeeVerificationFailed(PayeeVerificationFailedException exception,
+                                                                          HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .header("Cache-Control", "no-store")
+                .header("X-FAPI-Interaction-ID", interactionIdOrEmpty(request))
+                .body(VrpErrorResponse.ofCop(
+                        "payee_verification_failed",
+                        exception.getMessage(),
+                        interactionId(request),
+                        exception.copResult(),
+                        exception.copCheckId()
+                ));
+    }
+
+    @ExceptionHandler(PayeeConfirmationRequiredException.class)
+    public ResponseEntity<VrpErrorResponse> handlePayeeConfirmationRequired(PayeeConfirmationRequiredException exception,
+                                                                              HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .header("Cache-Control", "no-store")
+                .header("X-FAPI-Interaction-ID", interactionIdOrEmpty(request))
+                .body(VrpErrorResponse.ofCop(
+                        "payee_confirmation_required",
+                        exception.getMessage(),
+                        interactionId(request),
+                        exception.copResult(),
+                        exception.copCheckId()
+                ));
+    }
+
+    @ExceptionHandler(PayeeConfirmationCancelledException.class)
+    public ResponseEntity<VrpErrorResponse> handlePayeeConfirmationCancelled(PayeeConfirmationCancelledException exception,
+                                                                               HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .header("Cache-Control", "no-store")
+                .header("X-FAPI-Interaction-ID", interactionIdOrEmpty(request))
+                .body(VrpErrorResponse.ofCop(
+                        "payee_confirmation_cancelled",
+                        exception.getMessage(),
+                        interactionId(request),
+                        exception.copResult(),
+                        exception.copCheckId()
+                ));
+    }
+
+    @ExceptionHandler(CopUnavailableException.class)
+    public ResponseEntity<VrpErrorResponse> handleCopUnavailable(CopUnavailableException exception,
+                                                                 HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header("Cache-Control", "no-store")
+                .header("X-FAPI-Interaction-ID", interactionIdOrEmpty(request))
+                .body(VrpErrorResponse.of("cop_unavailable", exception.getMessage(), interactionId(request)));
+    }
+
     @ExceptionHandler({
             IllegalArgumentException.class,
             ConstraintViolationException.class,
@@ -81,5 +139,10 @@ public class RecurringPaymentExceptionHandler {
 
     private static String interactionId(HttpServletRequest request) {
         return request.getHeader("X-FAPI-Interaction-ID");
+    }
+
+    private static String interactionIdOrEmpty(HttpServletRequest request) {
+        String value = request.getHeader("X-FAPI-Interaction-ID");
+        return value != null ? value : "";
     }
 }

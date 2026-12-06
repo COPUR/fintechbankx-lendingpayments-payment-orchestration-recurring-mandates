@@ -58,10 +58,16 @@ public class RuntimeSecurityConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(DpopReplayStore.class)
-    public DpopReplayStore dpopReplayStore(ObjectProvider<StringRedisTemplate> redisTemplateProvider) {
+    public DpopReplayStore dpopReplayStore(
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider,
+            @Value("${openfinance.recurringpayments.storage-mode:postgres-redis}") String storageMode
+    ) {
         StringRedisTemplate redisTemplate = redisTemplateProvider.getIfAvailable();
         if (redisTemplate != null) {
             return new RedisDpopReplayStore(redisTemplate);
+        }
+        if ("postgres-redis".equalsIgnoreCase(storageMode)) {
+            throw new IllegalStateException("StringRedisTemplate is required for DPoP replay store in postgres-redis mode");
         }
         return new InMemoryDpopReplayStore();
     }
@@ -85,6 +91,10 @@ public class RuntimeSecurityConfiguration {
                 "/open-finance/v1/consents/**",
                 "/open-finance/v1/accounts",
                 "/open-finance/v1/accounts/**",
+                "/open-finance/v1/defined-schedule-consents",
+                "/open-finance/v1/defined-schedule-consents/**",
+                "/open-finance/v1/defined-schedule-payments",
+                "/open-finance/v1/defined-schedule-payments/**",
                 "/consents",
                 "/consents/**",
                 "/accounts",
@@ -101,6 +111,10 @@ public class RuntimeSecurityConfiguration {
                     "/open-finance/v1/consents/**",
                     "/open-finance/v1/accounts",
                     "/open-finance/v1/accounts/**",
+                    "/open-finance/v1/defined-schedule-consents",
+                    "/open-finance/v1/defined-schedule-consents/**",
+                    "/open-finance/v1/defined-schedule-payments",
+                    "/open-finance/v1/defined-schedule-payments/**",
                     "/consents",
                     "/consents/**",
                     "/accounts",
@@ -240,6 +254,10 @@ public class RuntimeSecurityConfiguration {
                     || uri.startsWith("/open-finance/v1/consents/")
                     || uri.equals("/open-finance/v1/accounts")
                     || uri.startsWith("/open-finance/v1/accounts/")
+                    || uri.equals("/open-finance/v1/defined-schedule-consents")
+                    || uri.startsWith("/open-finance/v1/defined-schedule-consents/")
+                    || uri.equals("/open-finance/v1/defined-schedule-payments")
+                    || uri.startsWith("/open-finance/v1/defined-schedule-payments/")
                     || uri.equals("/consents")
                     || uri.startsWith("/consents/")
                     || uri.equals("/accounts")

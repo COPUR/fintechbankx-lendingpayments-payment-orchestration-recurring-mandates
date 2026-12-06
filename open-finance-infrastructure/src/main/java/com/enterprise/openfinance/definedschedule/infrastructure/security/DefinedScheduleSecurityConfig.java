@@ -32,6 +32,7 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@ConditionalOnMissingBean(type = "com.enterprise.openfinance.runtime.RuntimeSecurityConfiguration")
 public class DefinedScheduleSecurityConfig {
 
     @Bean

@@ -1,5 +1,5 @@
 # Repos: COPUR/fintechbankx-openfinance-payee-metadata-payee-verification (api/openapi/confirmation-of-payee-service.yaml)
-# Steps v1.1 (STEP-CHANGES-v1.1.md)
+# Steps v1.1 (STEP-CHANGES-v1.1.md) — MVP-3 OPF-44/OPF-45 live VRP CoP gate in 09_of_j3_cop_pay_journey.feature
 @mvp @opf @OF-J3 @UC-OF-14
 Feature: Confirmation of Payee before the first payment
   As a payer's agent

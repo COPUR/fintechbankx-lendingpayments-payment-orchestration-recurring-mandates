@@ -29,8 +29,10 @@ import com.enterprise.openfinance.definedschedule.domain.port.out.DefinedSchedul
 import com.enterprise.openfinance.definedschedule.domain.port.out.DefinedScheduleOutboxPort;
 import com.enterprise.openfinance.definedschedule.domain.port.out.DefinedSchedulePayloadSerializerPort;
 import com.enterprise.openfinance.definedschedule.domain.port.out.DefinedSchedulePaymentRepositoryPort;
+import com.enterprise.openfinance.definedschedule.domain.port.out.ScheduleBusinessDatePort;
 import com.enterprise.openfinance.definedschedule.domain.query.GetDefinedScheduleConsentQuery;
 import com.enterprise.openfinance.definedschedule.domain.query.GetDefinedSchedulePaymentQuery;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,6 +67,7 @@ public class DefinedScheduleConsentService implements DefinedScheduleConsentUseC
     private final DefinedScheduleOutboxPort outboxPort;
     private final DefinedSchedulePayloadSerializerPort serializer;
     private final Clock clock;
+    private final ScheduleBusinessDatePort businessDatePort;
 
     public DefinedScheduleConsentService(
             DefinedScheduleConsentRepositoryPort consentRepository,
@@ -74,12 +77,29 @@ public class DefinedScheduleConsentService implements DefinedScheduleConsentUseC
             DefinedSchedulePayloadSerializerPort serializer,
             Clock clock
     ) {
+        this(consentRepository, paymentRepository, idempotencyPort, outboxPort, serializer, clock,
+                c -> LocalDate.ofInstant(Instant.now(c), ZoneOffset.UTC));
+    }
+
+    @Autowired
+    public DefinedScheduleConsentService(
+            DefinedScheduleConsentRepositoryPort consentRepository,
+            DefinedSchedulePaymentRepositoryPort paymentRepository,
+            DefinedScheduleIdempotencyPort idempotencyPort,
+            DefinedScheduleOutboxPort outboxPort,
+            DefinedSchedulePayloadSerializerPort serializer,
+            Clock clock,
+            @Autowired(required = false) ScheduleBusinessDatePort businessDatePort
+    ) {
         this.consentRepository = consentRepository;
         this.paymentRepository = paymentRepository;
         this.idempotencyPort = idempotencyPort;
         this.outboxPort = outboxPort;
         this.serializer = serializer;
         this.clock = clock;
+        this.businessDatePort = businessDatePort != null
+                ? businessDatePort
+                : c -> LocalDate.ofInstant(Instant.now(c), ZoneOffset.UTC);
     }
 
     @Override
@@ -279,7 +299,7 @@ public class DefinedScheduleConsentService implements DefinedScheduleConsentUseC
     })
     public PaymentExecutionResult executeScheduledInstalment(ExecuteScheduledInstalmentCommand command) {
         Instant now = Instant.now(clock);
-        LocalDate businessDate = LocalDate.ofInstant(now, ZoneOffset.UTC);
+        LocalDate businessDate = businessDatePort.currentBusinessDate(clock);
         String traceparent = normalizeOrGenerateTraceparent(command.traceparent());
         String effectiveMandateId = command.mandateId();
 

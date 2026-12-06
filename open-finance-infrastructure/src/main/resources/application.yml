@@ -24,6 +24,11 @@ openfinance:
   trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
   recurringpayments:
     storage-mode: ${OPENFINANCE_STORAGE_MODE:postgres-redis}
+  cop:
+    mode: ${COP_MODE:dry-run}
+    service-url: ${COP_SERVICE_URL:}
+    timeout-ms: ${COP_TIMEOUT_MS:2000}
+    live-enabled: ${COP_LIVE_ENABLED:false}
 
 management:
   endpoints:

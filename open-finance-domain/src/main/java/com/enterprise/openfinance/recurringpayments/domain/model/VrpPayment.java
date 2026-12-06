@@ -12,8 +12,28 @@ public record VrpPayment(
         String currency,
         String periodKey,
         VrpPaymentStatus status,
-        Instant createdAt
+        Instant createdAt,
+        String payeeName,
+        String payeeIban,
+        String copResult,
+        String copCheckId,
+        String hitlAction
 ) {
+
+    public VrpPayment(
+            String paymentId,
+            String consentId,
+            String tppId,
+            String idempotencyKey,
+            BigDecimal amount,
+            String currency,
+            String periodKey,
+            VrpPaymentStatus status,
+            Instant createdAt
+    ) {
+        this(paymentId, consentId, tppId, idempotencyKey, amount, currency, periodKey, status, createdAt,
+                null, null, null, null, null);
+    }
 
     public VrpPayment {
         if (isBlank(paymentId)) {
@@ -50,10 +70,19 @@ public record VrpPayment(
         idempotencyKey = idempotencyKey.trim();
         currency = currency.trim();
         periodKey = periodKey.trim();
+        payeeName = normalizeOptional(payeeName);
+        payeeIban = normalizeOptional(payeeIban);
+        copResult = normalizeOptional(copResult);
+        copCheckId = normalizeOptional(copCheckId);
+        hitlAction = normalizeOptional(hitlAction);
     }
 
     public boolean isAccepted() {
         return status == VrpPaymentStatus.ACCEPTED;
+    }
+
+    private static String normalizeOptional(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 
     private static boolean isBlank(String value) {

@@ -209,7 +209,10 @@ public class RecurringPaymentController {
                 idempotencyKey,
                 new BigDecimal(request.data().instructedAmount().amount()),
                 request.data().instructedAmount().currency(),
-                interactionId
+                interactionId,
+                request.data().payeeName(),
+                request.data().payeeIban(),
+                request.data().humanConfirmation()
         );
 
         var result = useCase.submitCollection(command);
@@ -293,7 +296,7 @@ public class RecurringPaymentController {
             return trimmedVerified;
         }
         if (financialId == null || financialId.isBlank()) {
-            return "UNKNOWN_TPP";
+            throw new ForbiddenException("Verified JWT or participant identity header is required");
         }
         return financialId.trim();
     }

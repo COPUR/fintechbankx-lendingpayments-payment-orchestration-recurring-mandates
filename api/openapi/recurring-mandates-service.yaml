@@ -137,6 +137,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaymentResponse'
+        '409':
+          description: Human confirmation cancelled or idempotency conflict
+        '422':
+          description: Confirmation of Payee mismatch or confirmation required
+        '503':
+          description: Confirmation of Payee service unavailable
   /payments/{paymentId}:
     get:
       summary: Get recurring payment status
@@ -228,6 +234,13 @@ components:
                   type: string
                 Currency:
                   type: string
+            PayeeName:
+              type: string
+            PayeeIban:
+              type: string
+            HumanConfirmation:
+              type: string
+              enum: [not-needed, confirm, cancel]
             ExpiryDateTime:
               type: string
               format: date-time
@@ -261,6 +274,13 @@ components:
                   type: string
                 Currency:
                   type: string
+            PayeeName:
+              type: string
+            PayeeIban:
+              type: string
+            HumanConfirmation:
+              type: string
+              enum: [not-needed, confirm, cancel]
     ConsentResponse:
       type: object
       properties:
@@ -278,6 +298,13 @@ components:
                   type: string
                 Currency:
                   type: string
+            PayeeName:
+              type: string
+            PayeeIban:
+              type: string
+            HumanConfirmation:
+              type: string
+              enum: [not-needed, confirm, cancel]
             ExpiryDateTime:
               type: string
               format: date-time
@@ -310,9 +337,23 @@ components:
                   type: string
                 Currency:
                   type: string
+            PayeeName:
+              type: string
+            PayeeIban:
+              type: string
+            HumanConfirmation:
+              type: string
+              enum: [not-needed, confirm, cancel]
             CreationDateTime:
               type: string
               format: date-time
+            CopResult:
+              type: string
+              enum: [match, close, no]
+            CopCheckId:
+              type: string
+            HitlAction:
+              type: string
         Links:
           type: object
           properties:

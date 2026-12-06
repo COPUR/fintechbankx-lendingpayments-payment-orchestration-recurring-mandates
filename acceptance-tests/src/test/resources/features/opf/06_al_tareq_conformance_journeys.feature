@@ -1,5 +1,5 @@
 # Al Tareq conformance & buddy-testing journey suite (OPF-31 + OPF-37)
-# Covers Open Finance agent journeys OF-J1..J5 against live SUT (OF-J2) and Al Tareq buddy stubs (OF-J1, OF-J3..J5).
+# Covers Open Finance agent journeys OF-J1..J5 against live SUT (OF-J2, OF-J3) and Al Tareq buddy stubs (OF-J1, OF-J4..J5).
 @mvp @opf
 Feature: Al Tareq Open Finance OF-J1..J5 conformance journey suite
   As an Open Finance licensed TPP agent

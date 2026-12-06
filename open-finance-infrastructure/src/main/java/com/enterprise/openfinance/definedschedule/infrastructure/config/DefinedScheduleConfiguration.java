@@ -18,6 +18,7 @@ public class DefinedScheduleConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean(type = "com.enterprise.openfinance.runtime.RuntimeSecurityConfiguration")
     public Jackson2ObjectMapperBuilderCustomizer definedScheduleStrictJsonCustomizer() {
         return builder -> builder.featuresToEnable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }

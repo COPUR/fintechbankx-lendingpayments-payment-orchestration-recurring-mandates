@@ -69,7 +69,7 @@ jobs:
           if [ -n "$INPUT_TAGS" ]; then
             gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="$INPUT_TAGS" --console=plain
           else
-            gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="(@mvp and @smoke and @opf) or (@opf and @mvp-v0.1) or (@opf and @mvp2)" --console=plain
+            gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="(@mvp and @smoke and @opf) or (@opf and @mvp-v0.1) or (@opf and @mvp2) or (@opf and @mvp3)" --console=plain
           fi
 
       - name: Verify Cucumber reports exist
@@ -90,10 +90,13 @@ jobs:
               raise SystemExit(f"Al Tareq OF-J1..J5 conformance incomplete/failed: {by_id}")
           if by_id["OF-J2"].get("executionMode") != "LIVE_SUT":
               raise SystemExit(f"OF-J2 must execute against LIVE_SUT, got: {by_id['OF-J2']}")
+          if by_id["OF-J3"].get("executionMode") != "LIVE_SUT":
+              raise SystemExit(f"OF-J3 must execute against LIVE_SUT, got: {by_id['OF-J3']}")
           print("Al Tareq OF-J1..J5 conformance report verified:", {k: (v["status"], v["executionMode"]) for k, v in by_id.items()})
           with open("acceptance-tests/target/cucumber.json", encoding="utf-8") as cfh:
               features = json.load(cfh)
           j2_revoke = []
+          j3_cop_pay = []
           for feat in features:
               tags = {t["name"] for t in feat.get("tags", [])}
               if "@OF-J2-REVOKE" in tags:
@@ -102,9 +105,17 @@ jobs:
                           continue
                       statuses = [s.get("result", {}).get("status", "untested") for s in el.get("steps", [])]
                       j2_revoke.append((el.get("name"), all(st == "passed" for st in statuses)))
+              if "@OF-J3-COP-PAY" in tags:
+                  for el in feat.get("elements", []):
+                      if el.get("type", el.get("keyword", "")).lower().startswith("background"):
+                          continue
+                      statuses = [s.get("result", {}).get("status", "untested") for s in el.get("steps", [])]
+                      j3_cop_pay.append((el.get("name"), all(st == "passed" for st in statuses)))
           if not j2_revoke or not all(ok for _, ok in j2_revoke):
               raise SystemExit(f"OF-J2-REVOKE acceptance suite missing or failed: {j2_revoke}")
-          print(f"OF-J2-REVOKE verified passed: {len(j2_revoke)} scenarios")
+          if not j3_cop_pay or not all(ok for _, ok in j3_cop_pay):
+              raise SystemExit(f"OF-J3-COP-PAY acceptance suite missing or failed: {j3_cop_pay}")
+          print(f"OF-J2-REVOKE verified passed: {len(j2_revoke)} scenarios; OF-J3-COP-PAY verified passed: {len(j3_cop_pay)} scenarios")
           PY
 
       - name: Compute MVP shippability scorecard
@@ -216,9 +227,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s regression/MVP-2.manifest
+          test -s regression/MVP-3.manifest
           python3 scripts/ci/verify-cumulative-manifest.py \
-            --manifest regression/MVP-2.manifest \
+            --manifest regression/MVP-3.manifest \
             --cucumber artifacts-download/acceptance-tests/target/cucumber.json \
             --score artifacts-download/reports/score.json \
             --repo-root .
