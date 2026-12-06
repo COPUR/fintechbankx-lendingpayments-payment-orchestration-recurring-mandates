@@ -16,7 +16,7 @@ import org.junit.platform.suite.api.Suite;
 @Suite
 @IncludeEngines("cucumber")
 @SelectClasspathResource("features/opf")
-@IncludeTags("mvp")
+@IncludeTags({"mvp", "mvp2"})
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "com.enterprise.openfinance.acceptance")
 @ConfigurationParameter(
     key = PLUGIN_PROPERTY_NAME,

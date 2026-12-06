@@ -436,6 +436,42 @@ public class OpfScenarioState {
         return capturedEvents.stream().filter(e -> topic.equals(e.topic())).toList();
     }
 
+    public List<CapturedCloudEvent> pollKafkaForMatchingEvent(
+        String topic,
+        Duration timeout,
+        java.util.function.Predicate<CapturedCloudEvent> predicate
+    ) {
+        long deadline = System.currentTimeMillis() + timeout.toMillis();
+        while (System.currentTimeMillis() < deadline) {
+            ConsumerRecords<String, String> records = kafkaConsumer.poll(Duration.ofMillis(200));
+            for (ConsumerRecord<String, String> rec : records) {
+                capturedEvents.add(CapturedCloudEvent.from(rec));
+            }
+            List<CapturedCloudEvent> matches = capturedEvents.stream()
+                .filter(e -> topic.equals(e.topic()) && predicate.test(e))
+                .toList();
+            if (!matches.isEmpty()) {
+                return matches;
+            }
+        }
+        return capturedEvents.stream()
+            .filter(e -> topic.equals(e.topic()) && predicate.test(e))
+            .toList();
+    }
+
+    public String issueJwtWithScopes(String scopes) {
+        return keyring.issueJwt(tppClientId, scopes);
+    }
+
+    public HttpResponse<String> sendRawHttp(HttpRequest request) {
+        return executeHttp(request);
+    }
+
+    public String nextTraceparent() {
+        this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
+        return this.lastTraceparent;
+    }
+
     public List<CapturedCloudEvent> capturedEventsForTopic(String topic) {
         ConsumerRecords<String, String> records = kafkaConsumer.poll(Duration.ofMillis(300));
         for (ConsumerRecord<String, String> rec : records) {

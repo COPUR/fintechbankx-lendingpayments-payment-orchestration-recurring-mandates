@@ -120,12 +120,16 @@ public final class VrpConsentBuilder {
     }
 
     public static String issueDpopProof(String method, String htu, String accessToken) {
+        return issueDpopProof(method, htu, accessToken, UUID.randomUUID().toString());
+    }
+
+    public static String issueDpopProof(String method, String htu, String accessToken, String jti) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             String ath = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(digest.digest(accessToken.getBytes(StandardCharsets.UTF_8)));
             JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .jwtID(UUID.randomUUID().toString())
+                .jwtID(jti)
                 .claim("htm", method)
                 .claim("htu", htu)
                 .claim("ath", ath)
