@@ -150,6 +150,7 @@ class RecurringMandatesRuntimeTest {
         assertThat(annotation).isNotNull();
         assertThat(annotation.scanBasePackages()).containsExactly(
                 "com.enterprise.openfinance.recurringpayments",
+                "com.enterprise.openfinance.aisconsent",
                 "com.enterprise.openfinance.runtime"
         );
     }

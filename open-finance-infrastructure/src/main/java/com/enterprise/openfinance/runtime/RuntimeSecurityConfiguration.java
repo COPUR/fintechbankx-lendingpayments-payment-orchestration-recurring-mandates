@@ -1,7 +1,10 @@
 package com.enterprise.openfinance.runtime;
 
+import com.enterprise.openfinance.definedschedule.infrastructure.security.DpopReplayStore;
 import com.enterprise.openfinance.definedschedule.infrastructure.security.DpopSecurityFilter;
 import com.enterprise.openfinance.definedschedule.infrastructure.security.DpopValidationException;
+import com.enterprise.openfinance.definedschedule.infrastructure.security.InMemoryDpopReplayStore;
+import com.enterprise.openfinance.definedschedule.infrastructure.security.RedisDpopReplayStore;
 import com.enterprise.openfinance.definedschedule.infrastructure.security.Rfc9449DpopValidator;
 import com.enterprise.openfinance.recurringpayments.infrastructure.rest.dto.VrpErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,11 +17,13 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -52,23 +57,55 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RuntimeSecurityConfiguration {
 
     @Bean
+    @ConditionalOnMissingBean(DpopReplayStore.class)
+    public DpopReplayStore dpopReplayStore(ObjectProvider<StringRedisTemplate> redisTemplateProvider) {
+        StringRedisTemplate redisTemplate = redisTemplateProvider.getIfAvailable();
+        if (redisTemplate != null) {
+            return new RedisDpopReplayStore(redisTemplate);
+        }
+        return new InMemoryDpopReplayStore();
+    }
+
+    @Bean
     @Order(2)
     public SecurityFilterChain runtimeSecurityFilterChain(
             HttpSecurity http,
             JwtDecoder jwtDecoder,
             Clock clock,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            DpopReplayStore dpopReplayStore
     ) throws Exception {
         RuntimeDpopSecurityFilter dpopFilter =
-                new RuntimeDpopSecurityFilter(new Rfc9449DpopValidator(clock), objectMapper);
+                new RuntimeDpopSecurityFilter(new Rfc9449DpopValidator(clock, dpopReplayStore), objectMapper);
 
         return http
-            .securityMatcher("/open-finance/v1/vrp/**", "/actuator/**")
+            .securityMatcher(
+                "/open-finance/v1/vrp/**",
+                "/open-finance/v1/consents",
+                "/open-finance/v1/consents/**",
+                "/open-finance/v1/accounts",
+                "/open-finance/v1/accounts/**",
+                "/consents",
+                "/consents/**",
+                "/accounts",
+                "/accounts/**",
+                "/actuator/**"
+            )
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                .requestMatchers("/open-finance/v1/vrp/**").authenticated()
+                .requestMatchers(
+                    "/open-finance/v1/vrp/**",
+                    "/open-finance/v1/consents",
+                    "/open-finance/v1/consents/**",
+                    "/open-finance/v1/accounts",
+                    "/open-finance/v1/accounts/**",
+                    "/consents",
+                    "/consents/**",
+                    "/accounts",
+                    "/accounts/**"
+                ).authenticated()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth2 -> oauth2
                 .bearerTokenResolver(RuntimeSecurityConfiguration::resolveDpopToken)
@@ -194,6 +231,21 @@ public class RuntimeSecurityConfiguration {
             this.objectMapper = objectMapper;
         }
 
+        private static boolean isDpopProtectedPath(String uri) {
+            if (uri == null) {
+                return false;
+            }
+            return uri.startsWith("/open-finance/v1/vrp/")
+                    || uri.equals("/open-finance/v1/consents")
+                    || uri.startsWith("/open-finance/v1/consents/")
+                    || uri.equals("/open-finance/v1/accounts")
+                    || uri.startsWith("/open-finance/v1/accounts/")
+                    || uri.equals("/consents")
+                    || uri.startsWith("/consents/")
+                    || uri.equals("/accounts")
+                    || uri.startsWith("/accounts/");
+        }
+
         @Override
         protected void doFilterInternal(
                 HttpServletRequest request,
@@ -201,7 +253,7 @@ public class RuntimeSecurityConfiguration {
                 FilterChain filterChain
         ) throws ServletException, IOException {
             String uri = request.getRequestURI();
-            if (uri == null || !uri.startsWith("/open-finance/v1/vrp/")) {
+            if (!isDpopProtectedPath(uri)) {
                 filterChain.doFilter(request, response);
                 return;
             }

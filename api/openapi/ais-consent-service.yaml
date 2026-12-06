@@ -1,0 +1,569 @@
+openapi: 3.0.3
+info:
+  title: Open Finance AIS Consent & Account Read Service API
+  version: 0.2.0
+  description: API for AIS data-sharing consent lifecycle, immediate revocation, and DPoP-bound account reads.
+servers:
+  - url: https://api.openfinance.internal
+  - url: https://api.example.com/open-finance/v1
+paths:
+  /consents:
+    post:
+      summary: Create AIS data-sharing consent
+      operationId: createAisConsent
+      security:
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAisConsentRequest'
+      responses:
+        '201':
+          description: AIS consent created in AwaitingAuthorisation state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisConsentResponse'
+        '200':
+          description: Idempotent replay of existing AIS consent request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisConsentResponse'
+        '400':
+          description: Invalid AIS consent request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '401':
+          description: Missing or invalid JWT / DPoP proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '409':
+          description: Idempotency key conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+  /consents/{consentId}:
+    get:
+      summary: Get AIS consent status
+      operationId: getAisConsent
+      security:
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+        - $ref: '#/components/parameters/ConsentIdPath'
+      responses:
+        '200':
+          description: AIS consent status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisConsentResponse'
+        '401':
+          description: Missing or invalid JWT / DPoP proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '404':
+          description: AIS consent not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+  /consents/{consentId}/authorise:
+    post:
+      summary: Authorise AIS consent via customer SCA
+      operationId: authoriseAisConsent
+      security:
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+        - $ref: '#/components/parameters/ConsentIdPath'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthoriseAisConsentRequest'
+      responses:
+        '200':
+          description: AIS consent authorised
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisConsentResponse'
+        '401':
+          description: Missing or invalid JWT / DPoP proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '403':
+          description: Consent revoked, rejected, expired, or PSU/TPP mismatch
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '404':
+          description: AIS consent not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+  /consents/{consentId}/reject:
+    post:
+      summary: Reject AIS consent
+      operationId: rejectAisConsent
+      security:
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+        - $ref: '#/components/parameters/ConsentIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectAisConsentRequest'
+      responses:
+        '200':
+          description: AIS consent rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisConsentResponse'
+        '401':
+          description: Missing or invalid JWT / DPoP proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '404':
+          description: AIS consent not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+  /consents/{consentId}/revoke:
+    patch:
+      summary: Revoke AIS consent and evict cached account data immediately
+      operationId: revokeAisConsent
+      security:
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+        - $ref: '#/components/parameters/ConsentIdPath'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeAisConsentRequest'
+      responses:
+        '200':
+          description: AIS consent revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisConsentResponse'
+        '401':
+          description: Missing or invalid JWT / DPoP proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '404':
+          description: AIS consent not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+  /accounts:
+    get:
+      summary: List consented customer accounts
+      operationId: listAisAccounts
+      security:
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+        - $ref: '#/components/parameters/ConsentIdHeader'
+      responses:
+        '200':
+          description: Consented accounts list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisAccountListResponse'
+        '401':
+          description: Missing or invalid JWT / DPoP proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '403':
+          description: Consent not usable or insufficient permissions
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+  /accounts/{accountId}/balances:
+    get:
+      summary: Retrieve balances for a consented account
+      operationId: getAisAccountBalances
+      security:
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+        - $ref: '#/components/parameters/ConsentIdHeader'
+        - $ref: '#/components/parameters/AccountIdPath'
+      responses:
+        '200':
+          description: Account balances
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisBalanceResponse'
+        '401':
+          description: Missing or invalid JWT / DPoP proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '403':
+          description: Consent not usable or insufficient permissions
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '404':
+          description: Account not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+  /accounts/{accountId}/transactions:
+    get:
+      summary: Retrieve transactions for a consented account
+      operationId: getAisAccountTransactions
+      security:
+        - dpopAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionId'
+        - $ref: '#/components/parameters/Dpop'
+        - $ref: '#/components/parameters/FinancialId'
+        - $ref: '#/components/parameters/ConsentIdHeader'
+        - $ref: '#/components/parameters/AccountIdPath'
+      responses:
+        '200':
+          description: Account transactions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisTransactionResponse'
+        '401':
+          description: Missing or invalid JWT / DPoP proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '403':
+          description: Consent not usable or insufficient permissions
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+        '404':
+          description: Account not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AisErrorResponse'
+components:
+  securitySchemes:
+    dpopAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: RFC 9449 sender-constrained DPoP access token (`DPoP <jwt>`)
+  parameters:
+    InteractionId:
+      name: x-fapi-interaction-id
+      in: header
+      required: true
+      schema:
+        type: string
+    Dpop:
+      name: DPoP
+      in: header
+      required: true
+      schema:
+        type: string
+    FinancialId:
+      name: x-fapi-financial-id
+      in: header
+      required: false
+      schema:
+        type: string
+    OptionalIdempotencyKey:
+      name: x-idempotency-key
+      in: header
+      required: false
+      schema:
+        type: string
+    ConsentIdPath:
+      name: consentId
+      in: path
+      required: true
+      schema:
+        type: string
+    AccountIdPath:
+      name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+    ConsentIdHeader:
+      name: X-Consent-ID
+      in: header
+      required: true
+      schema:
+        type: string
+  schemas:
+    CreateAisConsentRequest:
+      type: object
+      required: [Data]
+      properties:
+        Data:
+          type: object
+          required: [Permissions, ExpirationDateTime]
+          properties:
+            PsuId:
+              type: string
+            Permissions:
+              type: array
+              minItems: 1
+              items:
+                type: string
+                enum: [ReadAccounts, ReadBalances, ReadTransactions]
+            AccountIds:
+              type: array
+              items:
+                type: string
+            ExpirationDateTime:
+              type: string
+              format: date-time
+    AuthoriseAisConsentRequest:
+      type: object
+      properties:
+        psuId:
+          type: string
+        scaAuthReference:
+          type: string
+        accountIds:
+          type: array
+          items:
+            type: string
+    RejectAisConsentRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+        psuId:
+          type: string
+    RevokeAisConsentRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+        psuId:
+          type: string
+    AisConsentResponse:
+      type: object
+      properties:
+        Data:
+          type: object
+          properties:
+            ConsentId:
+              type: string
+            TppId:
+              type: string
+            PsuId:
+              type: string
+            Status:
+              type: string
+              enum: [AwaitingAuthorisation, Authorised, Rejected, Revoked, Expired]
+            Permissions:
+              type: array
+              items:
+                type: string
+            AccountIds:
+              type: array
+              items:
+                type: string
+            ExpirationDateTime:
+              type: string
+              format: date-time
+            CreationDateTime:
+              type: string
+              format: date-time
+            AuthorisedAt:
+              type: string
+              format: date-time
+            RejectedAt:
+              type: string
+              format: date-time
+            RevokedAt:
+              type: string
+              format: date-time
+            Version:
+              type: integer
+              format: int64
+        Links:
+          type: object
+          properties:
+            Self:
+              type: string
+        Meta:
+          type: object
+          properties:
+            RevokedAt:
+              type: string
+              format: date-time
+    AisAccountListResponse:
+      type: object
+      properties:
+        Data:
+          type: object
+          properties:
+            Account:
+              type: array
+              items:
+                type: object
+                properties:
+                  AccountId:
+                    type: string
+                  SchemeName:
+                    type: string
+                  Identification:
+                    type: string
+                  Name:
+                    type: string
+                  Type:
+                    type: string
+                  Currency:
+                    type: string
+                  Status:
+                    type: string
+        Links:
+          type: object
+          properties:
+            Self:
+              type: string
+        Meta:
+          type: object
+          properties:
+            TotalRecords:
+              type: integer
+    AisBalanceResponse:
+      type: object
+      properties:
+        Data:
+          type: object
+          properties:
+            Balance:
+              type: array
+              items:
+                type: object
+                properties:
+                  AccountId:
+                    type: string
+                  BalanceType:
+                    type: string
+                  Amount:
+                    $ref: '#/components/schemas/AisAmount'
+                  CreditDebitIndicator:
+                    type: string
+                  DateTime:
+                    type: string
+                    format: date-time
+    AisTransactionResponse:
+      type: object
+      properties:
+        Data:
+          type: object
+          properties:
+            Transaction:
+              type: array
+              items:
+                type: object
+                properties:
+                  TransactionId:
+                    type: string
+                  AccountId:
+                    type: string
+                  Amount:
+                    $ref: '#/components/schemas/AisAmount'
+                  CreditDebitIndicator:
+                    type: string
+                  Status:
+                    type: string
+                  BookingDateTime:
+                    type: string
+                    format: date-time
+                  ValueDateTime:
+                    type: string
+                    format: date-time
+    AisAmount:
+      type: object
+      properties:
+        Amount:
+          type: string
+        Currency:
+          type: string
+    AisErrorResponse:
+      type: object
+      required: [type, code, message, timestamp]
+      properties:
+        type:
+          type: string
+        code:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        message:
+          type: string
+        interactionId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time

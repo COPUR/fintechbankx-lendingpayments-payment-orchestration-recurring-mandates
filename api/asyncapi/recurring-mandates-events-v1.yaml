@@ -14,6 +14,8 @@ channels:
     messages:
       VrpConsentLifecycleEvent:
         $ref: "#/components/messages/VrpConsentLifecycleEvent"
+      AisConsentLifecycleEvent:
+        $ref: "#/components/messages/AisConsentLifecycleEvent"
   evt.pay.mandate.v1:
     address: evt.pay.mandate.v1
     description: Mandate activation and revocation lifecycle events.
@@ -28,6 +30,10 @@ channels:
         $ref: "#/components/messages/VrpPaymentAcceptedEvent"
 operations:
   publishVrpConsentLifecycleEvent:
+    action: send
+    channel:
+      $ref: "#/channels/evt.of.consent.v1"
+  publishAisConsentLifecycleEvent:
     action: send
     channel:
       $ref: "#/channels/evt.of.consent.v1"
@@ -217,6 +223,87 @@ components:
         occurredAt:
           type: string
           format: date-time
+    AisCloudEventHeaders:
+      type: object
+      additionalProperties: false
+      required:
+        - ce_id
+        - ce_type
+        - ce_specversion
+        - ce_source
+        - ce_time
+        - traceparent
+      properties:
+        ce_id:
+          type: string
+          minLength: 4
+        ce_type:
+          type: string
+          const: "evt.of.consent.v1"
+        ce_specversion:
+          type: string
+          const: "1.0"
+        ce_source:
+          type: string
+          const: "/open-finance/ais-consents"
+        ce_time:
+          type: string
+          format: date-time
+        traceparent:
+          type: string
+          pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+        mandateid:
+          type: string
+          minLength: 1
+    AisConsentLifecyclePayload:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - consentId
+        - tppId
+        - psuId
+        - permissions
+        - status
+        - expiresAt
+        - occurredAt
+      properties:
+        eventType:
+          type: string
+          enum:
+            - AIS_CONSENT_CREATED
+            - AIS_CONSENT_AUTHORISED
+            - AIS_CONSENT_REJECTED
+            - AIS_CONSENT_REVOKED
+            - AIS_CONSENT_EXPIRED
+        consentId:
+          type: string
+          minLength: 4
+        tppId:
+          type: string
+          minLength: 1
+        psuId:
+          type: string
+          minLength: 1
+        permissions:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [ReadAccounts, ReadBalances, ReadTransactions]
+        status:
+          type: string
+          enum: [AwaitingAuthorisation, Authorised, Rejected, Revoked, Expired]
+        reason:
+          type:
+            - string
+            - "null"
+        expiresAt:
+          type: string
+          format: date-time
+        occurredAt:
+          type: string
+          format: date-time
   messages:
     VrpConsentLifecycleEvent:
       name: VrpConsentLifecycleEvent
@@ -242,3 +329,11 @@ components:
         $ref: "#/components/schemas/CloudEventHeaders"
       payload:
         $ref: "#/components/schemas/VrpPaymentAcceptedPayload"
+    AisConsentLifecycleEvent:
+      name: AisConsentLifecycleEvent
+      title: AIS Consent Lifecycle Event
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/AisCloudEventHeaders"
+      payload:
+        $ref: "#/components/schemas/AisConsentLifecyclePayload"

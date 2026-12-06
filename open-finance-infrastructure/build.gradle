@@ -12,6 +12,7 @@ sourceSets {
             setSrcDirs(['src/main/java'])
             include 'com/enterprise/openfinance/recurringpayments/**'
             include 'com/enterprise/openfinance/definedschedule/**'
+            include 'com/enterprise/openfinance/aisconsent/**'
             include 'com/enterprise/openfinance/runtime/**'
         }
     }
@@ -20,6 +21,7 @@ sourceSets {
             setSrcDirs(['src/test/java'])
             include 'com/enterprise/openfinance/recurringpayments/**'
             include 'com/enterprise/openfinance/definedschedule/**'
+            include 'com/enterprise/openfinance/aisconsent/**'
             include 'com/enterprise/openfinance/runtime/**'
         }
     }
