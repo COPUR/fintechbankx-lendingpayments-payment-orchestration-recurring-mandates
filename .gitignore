@@ -13,3 +13,72 @@ __pycache__/
 *.py[cod]
 node_modules/
 .DS_Store
+
+# >>> SECRETS & LOCAL ARTIFACTS HARDENING >>>
+# Secrets, credentials, and local artifacts. Do not commit these.
+
+# Environment and token files
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.*.example
+tokens.env
+
+# Key material (public example certs can be negated if tracked)
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+
+# Credential JSON only (not source such as *secret*.ts). Fixtures may be negated.
+*secret*.json
+credentials*.json
+service-account*.json
+!**/src/test/**/fixtures/**/*secret*.json
+!**/src/test/**/fixtures/**/credentials*.json
+!**/src/test/**/fixtures/**/service-account*.json
+!**/tests/fixtures/**/*secret*.json
+!**/tests/fixtures/**/credentials*.json
+!**/tests/fixtures/**/service-account*.json
+!**/test/fixtures/**/*secret*.json
+!**/test/fixtures/**/credentials*.json
+!**/__fixtures__/**/*secret*.json
+!**/__fixtures__/**/credentials*.json
+
+# Auth-bearing client config
+.npmrc
+.netrc
+
+# Terraform state and unapproved var files
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+
+# Build, caches, and dependency output
+coverage/
+.next/
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+dist/
+/out/
+
+# Logs and temp
+*.log
+logs/
+tmp/
+
+# OS / IDE (keep shared VS Code files that are already tracked)
+*.swp
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.default.json
+
+# <<< SECRETS & LOCAL ARTIFACTS HARDENING <<<
