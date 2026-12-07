@@ -67,7 +67,7 @@ def verify_scorecard(score_json_path: str):
     with open(score_json_path, encoding="utf-8") as fh:
         score = json.load(fh)
     opf = {row["version"]: row for row in score.get("opf", [])}
-    for ver, min_scenarios in [("v0.1", 19), ("v0.2", 31), ("v0.3", 39)]:
+    for ver, min_scenarios in [("v0.1", 19), ("v0.2", 31), ("v0.3", 39), ("v0.4", 44)]:
         row = opf.get(ver)
         if not row:
             raise SystemExit(f"Missing OPF {ver} in scorecard: {opf}")
@@ -75,7 +75,7 @@ def verify_scorecard(score_json_path: str):
             raise SystemExit(f"OPF {ver} scenario count below baseline: {row}")
         if row["p0_pass_pct"] != 100.0 or not row["shippable"]:
             raise SystemExit(f"OPF {ver} not 100% P0 / shippable: {row}")
-    print("Verified OPF scorecard v0.1 and v0.2 shippable (100% P0).")
+    print("Verified OPF scorecard v0.1..v0.4 shippable (100% P0).")
 
 
 def verify_junit_sources(junit_entries, repo_root: str):

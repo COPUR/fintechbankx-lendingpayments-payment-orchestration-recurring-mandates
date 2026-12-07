@@ -22,6 +22,8 @@ spring:
 openfinance:
   public-base-url: ${PUBLIC_BASE_URL:}
   trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
+  security:
+    cors-allowed-origins: ${OPF_CORS_ALLOWED_ORIGINS:http://localhost:18402}
   recurringpayments:
     storage-mode: ${OPENFINANCE_STORAGE_MODE:postgres-redis}
   cop:

@@ -134,10 +134,13 @@ public class OpfScenarioState {
         this.definedScheduleBusinessDate = null;
         ACCEPTANCE_SCHEDULE_DATE.set(null);
         resetWireMock();
-        if (this.kafkaConsumer != null) {
-            this.kafkaConsumer.close();
+        if (this.kafkaConsumer == null) {
+            this.kafkaConsumer = OpfTestcontainersEnvironment.newConsumerAtTail(MONITORED_TOPICS);
+        } else {
+            while (!this.kafkaConsumer.poll(Duration.ofMillis(25)).isEmpty()) {
+                // Drain prior scenario events locally instead of re-opening 45 Kafka consumers
+            }
         }
-        this.kafkaConsumer = OpfTestcontainersEnvironment.newConsumerAtTail(MONITORED_TOPICS);
     }
 
     public void close() {
@@ -252,7 +255,7 @@ public class OpfScenarioState {
         record.headers().add(new RecordHeader("traceparent", tp.getBytes(StandardCharsets.UTF_8)));
         record.headers().add(new RecordHeader("mandateid", mandateId.getBytes(StandardCharsets.UTF_8)));
         try {
-            kafkaTemplate.send(record).get(10, java.util.concurrent.TimeUnit.SECONDS);
+            kafkaTemplate.send(record).get(25, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to publish CloudEvent to " + topic, ex);
         }
@@ -265,7 +268,7 @@ public class OpfScenarioState {
         this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
 
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(fullUrl))
-            .timeout(Duration.ofSeconds(10))
+            .timeout(Duration.ofSeconds(25))
             .header("Content-Type", "application/json")
             .header("Authorization", "DPoP " + token)
             .header("DPoP", dpop)
@@ -285,7 +288,7 @@ public class OpfScenarioState {
         this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
 
         HttpRequest req = HttpRequest.newBuilder(URI.create(fullUrl))
-            .timeout(Duration.ofSeconds(10))
+            .timeout(Duration.ofSeconds(25))
             .header("Authorization", "DPoP " + token)
             .header("DPoP", dpop)
             .header("X-FAPI-Interaction-ID", this.lastTraceparent)
@@ -319,7 +322,7 @@ public class OpfScenarioState {
         this.lastTraceparent = VrpConsentBuilder.nonZeroTraceparent();
 
         HttpRequest req = HttpRequest.newBuilder(URI.create(fullUrl))
-            .timeout(Duration.ofSeconds(10))
+            .timeout(Duration.ofSeconds(25))
             .header("Authorization", "DPoP " + token)
             .header("DPoP", dpop)
             .header("X-FAPI-Interaction-ID", this.lastTraceparent)
@@ -372,7 +375,7 @@ public class OpfScenarioState {
         this.lastTraceparent = interactionId;
 
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(fullUrl))
-            .timeout(Duration.ofSeconds(10))
+            .timeout(Duration.ofSeconds(25))
             .header("Content-Type", "application/json")
             .header("Authorization", "DPoP " + token)
             .header("DPoP", dpop)

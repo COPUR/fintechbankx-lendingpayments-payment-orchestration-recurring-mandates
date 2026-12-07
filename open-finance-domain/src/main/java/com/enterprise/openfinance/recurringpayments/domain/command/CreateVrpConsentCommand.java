@@ -10,7 +10,9 @@ public record CreateVrpConsentCommand(
         String currency,
         Instant expiresAt,
         String interactionId,
-        boolean requireSca
+        boolean requireSca,
+        BigDecimal perPaymentCapAmount,
+        BigDecimal monthlyCapAmount
 ) {
 
     public CreateVrpConsentCommand(
@@ -21,7 +23,19 @@ public record CreateVrpConsentCommand(
             Instant expiresAt,
             String interactionId
     ) {
-        this(tppId, psuId, maxAmount, currency, expiresAt, interactionId, false);
+        this(tppId, psuId, maxAmount, currency, expiresAt, interactionId, false, null, null);
+    }
+
+    public CreateVrpConsentCommand(
+            String tppId,
+            String psuId,
+            BigDecimal maxAmount,
+            String currency,
+            Instant expiresAt,
+            String interactionId,
+            boolean requireSca
+    ) {
+        this(tppId, psuId, maxAmount, currency, expiresAt, interactionId, requireSca, null, null);
     }
 
     public CreateVrpConsentCommand {
@@ -33,6 +47,12 @@ public record CreateVrpConsentCommand(
         }
         if (maxAmount == null || maxAmount.signum() <= 0) {
             throw new IllegalArgumentException("maxAmount must be positive");
+        }
+        if (perPaymentCapAmount != null && perPaymentCapAmount.signum() <= 0) {
+            throw new IllegalArgumentException("perPaymentCapAmount must be positive");
+        }
+        if (monthlyCapAmount != null && monthlyCapAmount.signum() <= 0) {
+            throw new IllegalArgumentException("monthlyCapAmount must be positive");
         }
         if (isBlank(currency)) {
             throw new IllegalArgumentException("currency is required");

@@ -1,0 +1,10 @@
+{
+  "name": "opf-j4-dash-ui-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@axe-core/playwright": "4.10.1",
+    "playwright": "1.52.0"
+  }
+}

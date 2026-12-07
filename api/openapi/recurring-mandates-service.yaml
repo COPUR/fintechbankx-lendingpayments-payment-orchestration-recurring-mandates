@@ -244,6 +244,10 @@ components:
             ExpiryDateTime:
               type: string
               format: date-time
+            PerPaymentCapAmount:
+              type: string
+            MonthlyCapAmount:
+              type: string
     AuthoriseConsentRequest:
       type: object
       required: [Data]

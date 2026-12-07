@@ -12,10 +12,16 @@ public record VrpConsentRequest(
             @JsonProperty("PsuId") String psuId,
             @JsonProperty("Limit") Limit limit,
             @JsonProperty("ExpiryDateTime") Instant expiryDateTime,
-            @JsonProperty("RequireSca") Boolean requireSca
+            @JsonProperty("RequireSca") Boolean requireSca,
+            @JsonProperty("PerPaymentCapAmount") String perPaymentCapAmount,
+            @JsonProperty("MonthlyCapAmount") String monthlyCapAmount
     ) {
         public Data(String psuId, Limit limit, Instant expiryDateTime) {
-            this(psuId, limit, expiryDateTime, Boolean.FALSE);
+            this(psuId, limit, expiryDateTime, Boolean.FALSE, null, null);
+        }
+
+        public Data(String psuId, Limit limit, Instant expiryDateTime, Boolean requireSca) {
+            this(psuId, limit, expiryDateTime, requireSca, null, null);
         }
     }
 

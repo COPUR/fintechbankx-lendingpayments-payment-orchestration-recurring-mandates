@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public interface VrpPaymentJpaRepository extends JpaRepository<VrpPaymentEntity, String> {
 
@@ -22,4 +23,6 @@ public interface VrpPaymentJpaRepository extends JpaRepository<VrpPaymentEntity,
             @Param("periodKey") String periodKey,
             @Param("status") VrpPaymentStatus status
     );
+
+    List<VrpPaymentEntity> findByConsentIdIn(List<String> consentIds);
 }

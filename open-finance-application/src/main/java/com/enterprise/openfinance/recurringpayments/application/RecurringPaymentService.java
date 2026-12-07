@@ -133,20 +133,22 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                 "CONS-VRP-" + UUID.randomUUID(),
                 command.tppId(),
                 command.psuId(),
-                command.maxAmount(),
+                command.monthlyCapAmount() != null ? command.monthlyCapAmount() : command.maxAmount(),
                 command.currency(),
                 initialStatus,
                 command.expiresAt(),
-                null
+                null,
+                command.perPaymentCapAmount(),
+                command.monthlyCapAmount()
         );
 
         VrpConsent saved = consentPort.save(consent);
         Instant now = Instant.now(clock);
         String traceparent = normalizeOrGenerateTraceparent(command.interactionId());
         if (command.requireSca()) {
-            enqueueConsentLifecycle("VRP_CONSENT_AWAITING_AUTHORISATION", saved, null, traceparent, now);
+            enqueueConsentLifecycle("VRP_CONSENT_AWAITING_AUTHORISATION", saved, saved.status().name(), null, traceparent, now);
         } else {
-            enqueueConsentLifecycle("VRP_CONSENT_AUTHORISED", saved, null, traceparent, now);
+            enqueueConsentLifecycle("VRP_CONSENT_AUTHORISED", saved, saved.status().name(), null, traceparent, now);
             enqueueMandateLifecycle("VRP_MANDATE_ACTIVE", saved, traceparent, now);
         }
         cachePort.putConsent(consentCacheKey(saved.consentId(), saved.tppId()), saved, now.plus(settings.cacheTtl()));
@@ -175,7 +177,7 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
 
         VrpConsent authorised = consentPort.save(consent.authorise());
         String traceparent = normalizeOrGenerateTraceparent(command.interactionId());
-        enqueueConsentLifecycle("VRP_CONSENT_AUTHORISED", authorised, command.scaAuthReference(), traceparent, now);
+        enqueueConsentLifecycle("VRP_CONSENT_AUTHORISED", authorised, authorised.status().name(), command.scaAuthReference(), traceparent, now);
         enqueueMandateLifecycle("VRP_MANDATE_ACTIVE", authorised, traceparent, now);
         cachePort.putConsent(consentCacheKey(authorised.consentId(), authorised.tppId()), authorised, now.plus(settings.cacheTtl()));
         return authorised;
@@ -204,20 +206,34 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
         VrpConsent consent = consentPort.findById(command.consentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Consent not found"));
         ensureTppAccess(consent, command.tppId());
+        applyRevocation(consent, consent.isRevoked() ? consent.status().name() : consent.revoke(Instant.now(clock)).status().name(), command.reason(), command.interactionId());
+    }
 
+    @Transactional
+    public VrpConsent revokeConsentByPsu(String psuId, String consentId, String reason, String interactionId) {
+        VrpConsent consent = consentPort.findById(consentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Consent not found"));
+        if (!consent.belongsToPsu(psuId)) {
+            throw new ForbiddenException("Consent customer mismatch");
+        }
+        return applyRevocation(consent, VrpConsentStatus.REVOKED.apiValue(), reason, interactionId);
+    }
+
+    private VrpConsent applyRevocation(VrpConsent consent, String eventStatus, String reason, String interactionId) {
         Instant now = Instant.now(clock);
         VrpConsent revoked = consent.isRevoked() ? consent : consent.revoke(now);
-        consentPort.save(revoked);
+        VrpConsent saved = consentPort.save(revoked);
         if (!consent.isRevoked()) {
-            String traceparent = normalizeOrGenerateTraceparent(command.interactionId());
-            enqueueConsentLifecycle("VRP_CONSENT_REVOKED", revoked, command.reason(), traceparent, now);
-            enqueueMandateLifecycle("VRP_MANDATE_REVOKED", revoked, traceparent, now);
+            String traceparent = normalizeOrGenerateTraceparent(interactionId);
+            enqueueConsentLifecycle("VRP_CONSENT_REVOKED", saved, eventStatus, reason, traceparent, now);
+            enqueueMandateLifecycle("VRP_MANDATE_REVOKED", saved, traceparent, now);
         }
         cachePort.putConsent(
-                consentCacheKey(revoked.consentId(), revoked.tppId()),
-                revoked,
+                consentCacheKey(saved.consentId(), saved.tppId()),
+                saved,
                 now.plus(settings.cacheTtl())
         );
+        return saved;
     }
 
     @Override
@@ -266,20 +282,27 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
     private VrpCollectionResult processCollectionLocked(SubmitVrpPaymentCommand command,
                                                         VrpConsent consent,
                                                         Instant now) {
+        long startedNanos = System.nanoTime();
         Optional<VrpCollectionResult> replay = lookupIdempotentReplay(command, now);
         if (replay.isPresent()) {
             return replay.orElseThrow();
+        }
+
+        if (consent.perPaymentCapAmount() != null
+                && command.amount().compareTo(consent.effectivePerPaymentCap()) > 0) {
+            throw new BusinessRuleViolationException("Limit Exceeded: payment exceeds per-payment cap");
         }
 
         String periodKey = YearMonth.from(now.atZone(ZoneOffset.UTC)).toString();
         var consumedAmount = paymentPort.sumAcceptedAmountByConsentAndPeriod(command.consentId(), periodKey);
         var projected = consumedAmount.add(command.amount());
 
-        if (projected.compareTo(consent.maxAmount()) > 0) {
+        if (projected.compareTo(consent.effectiveMonthlyCap()) > 0) {
             throw new BusinessRuleViolationException("Limit Exceeded");
         }
 
         CopVerificationResult copVerification = verifyPayeeIfRequested(command, now);
+        long latencyMs = Math.max(1L, (System.nanoTime() - startedNanos) / 1_000_000L);
 
         VrpPayment payment = new VrpPayment(
                 "PAY-VRP-" + UUID.randomUUID(),
@@ -295,7 +318,8 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                 command.payeeIban(),
                 copVerification != null ? copVerification.status().apiValue() : null,
                 copVerification != null ? copVerification.checkId() : null,
-                command.humanConfirmation()
+                command.humanConfirmation(),
+                latencyMs
         );
 
         VrpPayment saved = paymentPort.save(payment);
@@ -454,6 +478,7 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
 
     private void enqueueConsentLifecycle(String eventType,
                                          VrpConsent consent,
+                                         String statusValue,
                                          String reason,
                                          String traceparent,
                                          Instant now) {
@@ -463,8 +488,8 @@ public class RecurringPaymentService implements RecurringPaymentUseCase {
                 consent.tppId(),
                 consent.psuId(),
                 consent.consentId(),
-                consent.status().name(),
-                consent.maxAmount().toPlainString(),
+                statusValue,
+                consent.effectiveMonthlyCap().toPlainString(),
                 consent.currency(),
                 reason,
                 now.toString()

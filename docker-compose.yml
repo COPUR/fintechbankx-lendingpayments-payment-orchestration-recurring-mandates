@@ -99,6 +99,11 @@ services:
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-open-finance-vrp}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-tpp-local-client}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-change-me-local-only}
+      OIDC_PUBLIC_CLIENT_IDS: ${OIDC_PUBLIC_CLIENT_IDS:-opf-dashboard-ui}
+      OIDC_ALLOWED_REDIRECT_URIS: ${OIDC_ALLOWED_REDIRECT_URIS:-http://localhost:18402/callback,http://127.0.0.1:18402/callback}
+      OIDC_ALLOWED_USERS: ${OIDC_ALLOWED_USERS:-cust-001,cust-002}
+      OIDC_USER_PASSWORD: ${OIDC_USER_PASSWORD:-${OIDC_CLIENT_SECRET:-change-me-local-only}}
+      OIDC_CORS_ALLOWED_ORIGINS: ${OIDC_CORS_ALLOWED_ORIGINS:-http://localhost:18402,http://127.0.0.1:18402}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${OIDC_PORT:-8090}/health | grep -q '\"UP\"'"]
       interval: 10s
@@ -130,6 +135,7 @@ services:
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:-http://oidc-issuer:8090/.well-known/jwks.json}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-http://oidc-issuer:8090}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-open-finance-vrp}
+      OPF_CORS_ALLOWED_ORIGINS: ${OPF_CORS_ALLOWED_ORIGINS:-http://localhost:18402,http://127.0.0.1:18402}
       AL_TAREQ_CONFORMANCE_PROFILE: ${AL_TAREQ_CONFORMANCE_PROFILE:-v2.1}
       AL_TAREQ_CONFORMANCE_MODE: ${AL_TAREQ_CONFORMANCE_MODE:-dry-run}
       AL_TAREQ_BASE_URL: ${AL_TAREQ_BASE_URL:-http://al-tareq-harness:8080}

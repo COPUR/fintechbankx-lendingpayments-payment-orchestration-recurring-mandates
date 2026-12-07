@@ -1,5 +1,5 @@
-# Al Tareq conformance & buddy-testing journey suite (OPF-31 + OPF-37)
-# Covers Open Finance agent journeys OF-J1..J5 against live SUT (OF-J2, OF-J3) and Al Tareq buddy stubs (OF-J1, OF-J4..J5).
+# Al Tareq conformance & buddy-testing journey suite (OPF-31 + OPF-37 + OPF-45 + OPF-47)
+# Covers Open Finance agent journeys OF-J1..J5 against live SUT (OF-J2, OF-J3) and Al Tareq buddy stubs (OF-J1, OF-J4 insurance @UC-OF-15, OF-J5). Customer Dashboard UI journey is OPF-47 OF-J4-DASH-UI in 10_of_j4_dash_ui.feature.
 @mvp @opf
 Feature: Al Tareq Open Finance OF-J1..J5 conformance journey suite
   As an Open Finance licensed TPP agent

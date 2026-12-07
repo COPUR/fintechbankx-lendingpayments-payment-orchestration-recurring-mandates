@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.boot.web.context.WebServerInitializedEvent;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -35,6 +37,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
     "com.enterprise.openfinance.recurringpayments",
     "com.enterprise.openfinance.aisconsent",
     "com.enterprise.openfinance.definedschedule",
+    "com.enterprise.openfinance.runtime.dashboard",
     "com.enterprise.openfinance.acceptance"
 })
 @Import(RuntimeSecurityConfiguration.class)
@@ -54,11 +57,13 @@ public class OpfAcceptanceApplication {
     private static final String ACCEPTANCE_AUDIENCE = "open-finance-vrp";
 
     @Bean
-    public RuntimeRsaKeyring acceptanceRsaKeyring() throws Exception {
-        KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
-        gen.initialize(2048);
-        KeyPair kp = gen.generateKeyPair();
-        return new RuntimeRsaKeyring((RSAPublicKey) kp.getPublic(), (RSAPrivateKey) kp.getPrivate());
+    public RuntimeRsaKeyring acceptanceRsaKeyring() {
+        return AcceptanceUiAndOidcHarness.sharedKeyring();
+    }
+
+    @Bean
+    public ApplicationListener<WebServerInitializedEvent> acceptanceUiPortListener() {
+        return event -> AcceptanceUiAndOidcHarness.setApiPort(event.getWebServer().getPort());
     }
 
     @Bean
@@ -90,6 +95,10 @@ public class OpfAcceptanceApplication {
 
         public RSAPublicKey publicKey() {
             return publicKey;
+        }
+
+        public RSAPrivateKey privateKey() {
+            return privateKey;
         }
 
         public String issueJwt(String subject, String scope) {

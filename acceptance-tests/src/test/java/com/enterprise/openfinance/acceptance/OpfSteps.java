@@ -34,8 +34,8 @@ public class OpfSteps {
     @Before
     public void beforeScenario(Scenario scenario) {
         Collection<String> tags = scenario.getSourceTagNames();
-        if (!tags.contains("@mvp-v0.1") && !tags.contains("@mvp2") && !tags.contains("@mvp3")) {
-            throw new TestAbortedException("Deferred beyond OPF v0.1 + MVP-2 (@mvp2) + MVP-3 (@mvp3): " + tags);
+        if (!tags.contains("@mvp-v0.1") && !tags.contains("@mvp2") && !tags.contains("@mvp3") && !tags.contains("@mvp4")) {
+            throw new TestAbortedException("Deferred beyond OPF v0.1..v0.4 (@mvp4): " + tags);
         }
         state.reset(scenario.getName());
     }

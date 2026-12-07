@@ -1,0 +1,305 @@
+openapi: 3.1.0
+info:
+  title: Open Finance Customer Dashboard API
+  version: 1.0.0
+  summary: Customer-scoped OIDC PKCE Bearer API for Open Finance Dashboard KPIs, consents, payments, and consent revocation.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: https://api.openfinance.internal
+    description: Internal Open Finance gateway placeholder
+paths:
+  /open-finance/v1/dashboard/kpis:
+    get:
+      operationId: getDashboardKpis
+      summary: Get live Open Finance KPIs for the authenticated customer
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FapiInteractionId'
+      responses:
+        '200':
+          description: Live customer telemetry and consent/payment KPIs
+          headers:
+            X-FAPI-Interaction-ID:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardKpis'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /open-finance/v1/dashboard/consents:
+    get:
+      operationId: listDashboardConsents
+      summary: List customer VRP consents scoped strictly to JWT subject
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FapiInteractionId'
+      responses:
+        '200':
+          description: Customer-owned VRP consents with remaining monthly caps
+          headers:
+            X-FAPI-Interaction-ID:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardConsentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /open-finance/v1/dashboard/payments:
+    post:
+      operationId: submitDashboardPayment
+      summary: Execute a payment within per-payment and monthly consent caps
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FapiInteractionId'
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardPaymentRequest'
+      responses:
+        '201':
+          description: Payment accepted within caps
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardPaymentOutcome'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: Payment exceeds per-payment or monthly cap
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /open-finance/v1/dashboard/consents/{consentId}/revoke:
+    post:
+      operationId: revokeDashboardConsent
+      summary: Immediately revoke customer-owned VRP consent and emit evt.of.consent.v1
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/FapiInteractionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Consent revoked immediately
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardConsentSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    FapiInteractionId:
+      name: X-FAPI-Interaction-ID
+      in: header
+      required: false
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: Valid customer OIDC Bearer JWT required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Customer ownership mismatch or consent revoked
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    DashboardKpis:
+      type: object
+      required:
+        - totalConsents
+        - activeConsents
+        - revokedConsents
+        - revocationRatePct
+        - totalPayments
+        - acceptedPayments
+        - rejectedPayments
+        - avgLatencyMs
+        - p95LatencyMs
+        - currency
+        - generatedAt
+      properties:
+        totalConsents:
+          type: integer
+        activeConsents:
+          type: integer
+        revokedConsents:
+          type: integer
+        revocationRatePct:
+          type: number
+        totalPayments:
+          type: integer
+        acceptedPayments:
+          type: integer
+        rejectedPayments:
+          type: integer
+        avgLatencyMs:
+          type: number
+        p95LatencyMs:
+          type: number
+        currency:
+          type: string
+        generatedAt:
+          type: string
+          format: date-time
+    DashboardConsentSummary:
+      type: object
+      required:
+        - consentId
+        - tppId
+        - psuId
+        - status
+        - currency
+        - perPaymentCapAmount
+        - monthlyCapAmount
+        - spentThisMonthAmount
+        - remainingMonthlyCapAmount
+        - expiresAt
+      properties:
+        consentId:
+          type: string
+        tppId:
+          type: string
+        psuId:
+          type: string
+        status:
+          type: string
+        currency:
+          type: string
+        perPaymentCapAmount:
+          type: number
+        monthlyCapAmount:
+          type: number
+        spentThisMonthAmount:
+          type: number
+        remainingMonthlyCapAmount:
+          type: number
+        expiresAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: [string, "null"]
+          format: date-time
+    DashboardConsentListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardConsentSummary'
+    DashboardPaymentRequest:
+      type: object
+      required:
+        - consentId
+        - amount
+        - payeeName
+      properties:
+        consentId:
+          type: string
+        amount:
+          type: number
+          minimum: 0.01
+        currency:
+          type: string
+        payeeName:
+          type: string
+        payeeIban:
+          type: [string, "null"]
+    DashboardPaymentOutcome:
+      type: object
+      required:
+        - paymentId
+        - consentId
+        - status
+        - amount
+        - currency
+        - payeeName
+        - remainingMonthlyCapAmount
+        - createdAt
+      properties:
+        paymentId:
+          type: string
+        consentId:
+          type: string
+        status:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        payeeName:
+          type: string
+        remainingMonthlyCapAmount:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        interactionId:
+          type: string
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        interactionId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time

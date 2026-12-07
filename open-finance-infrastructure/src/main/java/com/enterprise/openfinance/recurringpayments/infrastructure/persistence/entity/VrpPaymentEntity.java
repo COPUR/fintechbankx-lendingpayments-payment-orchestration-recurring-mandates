@@ -65,6 +65,9 @@ public class VrpPaymentEntity {
     @Column(name = "hitl_action", length = 32)
     private String hitlAction;
 
+    @Column(name = "latency_ms")
+    private Long latencyMs;
+
     public String getPaymentId() {
         return paymentId;
     }
@@ -175,5 +178,13 @@ public class VrpPaymentEntity {
 
     public void setHitlAction(String hitlAction) {
         this.hitlAction = hitlAction;
+    }
+
+    public Long getLatencyMs() {
+        return latencyMs;
+    }
+
+    public void setLatencyMs(Long latencyMs) {
+        this.latencyMs = latencyMs;
     }
 }
