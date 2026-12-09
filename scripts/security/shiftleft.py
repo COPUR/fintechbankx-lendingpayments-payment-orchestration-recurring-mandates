@@ -11,7 +11,7 @@ scripts/security/shift-left-init.sh, which exports them and calls `shiftleft.py 
 
 Exit codes of the CLI: 0 pass/skipped, 1 blocked, 2 error (fail closed)."""
 from __future__ import annotations
-import argparse, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, uuid
+import argparse, json, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time, uuid
 
 SEV_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")
 VALID_BLOCK = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
@@ -103,7 +103,10 @@ def load_config(env=None) -> dict:
 
 # ---------------------------------------------------------------- runners
 def _default_run(cmd, env=None, cwd=None, timeout=None, input=None):
-    r = subprocess.run(cmd, text=True, capture_output=True, env=env, cwd=cwd, timeout=timeout, input=input)
+    """argv list only, never a shell: config values can never be interpreted by a shell."""
+    if not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) for x in cmd):
+        raise TypeError("command must be a non-empty argv list of str")
+    r = subprocess.run(cmd, shell=False, text=True, capture_output=True, env=env, cwd=cwd, timeout=timeout, input=input)
     return r.returncode, r.stdout, r.stderr
 
 
@@ -446,7 +449,7 @@ def image_scan(root, c: dict, baseline: set, out_dir, run=None) -> dict:
     res, sboms, blocking = [], [], []
     pre = "none"
     if c["prebuild"]:
-        rc, _, err = run(["bash", "-c", c["prebuild"]], cwd=str(root), timeout=c["timeout"] * 30)
+        rc, _, err = run(shlex.split(c["prebuild"]), cwd=str(root), timeout=c["timeout"] * 30)
         if rc != 0:
             raise ScanError(f"prebuild rc={rc}: {mask(err[-300:])}")
         pre = "ok"
