@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: shift-left-cve-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 defaults:
   run:
@@ -33,6 +33,8 @@ jobs:
           restore-keys: shift-left-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/security/install-tools.sh') }}-
       - name: Install pinned scanners (sha256-verified)
         run: bash scripts/security/install-tools.sh
+      - name: Vendored gate contract tests
+        run: python3 -m unittest discover -s scripts/security/tests -v
       - name: Lockfile CVEs (osv-scanner, offline DB)
         run: . scripts/security/shift-left-init.sh && python3 scripts/security/shiftleft.py lockscan . | tee shift-left-lockscan.json
       - name: Secrets in the PR commits (gitleaks)

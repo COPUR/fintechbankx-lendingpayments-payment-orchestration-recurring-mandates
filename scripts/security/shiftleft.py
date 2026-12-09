@@ -515,9 +515,15 @@ def k8s_inputs(root, c: dict) -> dict:
     return {"manifests": sorted(manifests), "charts": sorted(charts), "compose": sorted(compose) if not c["k8s_paths"] else []}
 
 
+def _is_namespace(path) -> bool:
+    return bool(re.search(r"(?m)^kind:\s*Namespace\s*$", pathlib.Path(path).read_text(errors="replace")))
+
+
 def kind_gate(root, c: dict, run=None, guard=None, baseline=None) -> dict:
-    """Bring up a throwaway kind cluster, apply the repo's manifests (and rendered charts / converted compose),
-    `trivy k8s` it, ALWAYS tear it down. Skips cleanly when the repo has no k8s inputs; defers when mac_guard refuses."""
+    """Bring up a throwaway kind cluster (own kubeconfig, never the user's), scan the EMPTY cluster first (kind's own
+    objects = platform noise), apply the repo's manifests (namespaces first), rendered charts and converted compose,
+    `trivy k8s` again and keep only what the repo added. ALWAYS tears the cluster down. Skips cleanly when the repo has
+    no k8s inputs; defers when mac_guard refuses."""
     run = run or _default_run
     guard = guard or (lambda: _default_guard(c))
     root = pathlib.Path(root)
@@ -531,42 +537,57 @@ def kind_gate(root, c: dict, run=None, guard=None, baseline=None) -> dict:
         baseline = load_baseline(root / c["baseline"])
     name = f"sl-{uuid.uuid4().hex[:8]}"
     ctx = f"kind-{name}"
-    kb = c["bins"]["kubectl"]
-    res = {"cluster": name, **inp, "applied": 0, "apply_failed": []}
     work = tempfile.mkdtemp(prefix="sl-k8s-")
+    kc = os.path.join(work, "kubeconfig")
+    kb = [c["bins"]["kubectl"], "--kubeconfig", kc, "--context", ctx]
+    res = {"cluster": name, **inp, "applied": 0, "apply_failed": []}
+
+    def apply(target, label, recursive=False):
+        rc, _, err = run(kb + ["apply"] + (["-R"] if recursive else []) + ["-f", target], timeout=120)
+        if rc == 0:
+            res["applied"] += 1
+        else:
+            res["apply_failed"].append({"file": label, "error": mask(err.strip()[-200:])})
+
+    def scan(tag):
+        rep = os.path.join(work, f"trivy-k8s-{tag}.json")
+        rc, _, err = run([c["bins"]["trivy"], "k8s", ctx, "--kubeconfig", kc, "--quiet", "--report", "all", "--format", "json",
+                          "--output", rep, "--scanners", ",".join(c["k8s_scanners"]), "--disable-node-collector"],
+                         timeout=c["timeout"] * 20)
+        if rc != 0 or not os.path.exists(rep):
+            raise ScanError(f"trivy k8s ({tag}) rc={rc}: {mask(err[-300:])}")
+        return parse_trivy(pathlib.Path(rep).read_text())
     try:
-        rc, _, err = run([c["bins"]["kind"], "create", "cluster", "--name", name, "--wait", "180s"], timeout=600)
+        rc, _, err = run([c["bins"]["kind"], "create", "cluster", "--name", name, "--kubeconfig", kc, "--wait", "180s"], timeout=600)
         if rc != 0:
             return {**res, "state": "error", "error": f"kind create rc={rc}: {mask(err[-300:])}"}
-        for m in inp["manifests"]:
-            rc, _, err = run([kb, "--context", ctx, "apply", "-f", str(root / m)], timeout=120)
-            res["applied" if rc == 0 else "apply_failed"] = res["applied"] + 1 if rc == 0 else res["apply_failed"] + [m]
+        platform = {f["key"] for f in scan("platform")}
+        for m in sorted(inp["manifests"], key=lambda m: (not _is_namespace(root / m), m)):
+            apply(str(root / m), m)
         for ch in inp["charts"]:
             od = os.path.join(work, "chart-" + ch.replace("/", "_"))
             rc, _, err = run([c["bins"]["helm"], "template", "shift-left", str(root / ch), "--output-dir", od], timeout=120)
-            rc2 = run([kb, "--context", ctx, "apply", "-R", "-f", od], timeout=120)[0] if rc == 0 else rc
-            res["applied" if rc2 == 0 else "apply_failed"] = res["applied"] + 1 if rc2 == 0 else res["apply_failed"] + [ch]
+            if rc == 0:
+                apply(od, ch, recursive=True)
+            else:
+                res["apply_failed"].append({"file": ch, "error": mask(err.strip()[-200:])})
         if inp["compose"] and not shutil.which(c["bins"]["kompose"]):
             res["compose"] = "skipped: kompose not installed"
         elif inp["compose"]:
-            n = 0
             for f in inp["compose"]:
                 od = os.path.join(work, "compose-" + f.replace("/", "_"))
-                if run([c["bins"]["kompose"], "convert", "-f", str(root / f), "-o", od + "/"], timeout=120)[0] == 0 and \
-                        run([kb, "--context", ctx, "apply", "-R", "-f", od], timeout=120)[0] == 0:
-                    n += 1
-            res["compose"] = f"converted+applied {n}/{len(inp['compose'])}"
-        rep = os.path.join(work, "trivy-k8s.json")
-        rc, _, err = run([c["bins"]["trivy"], "k8s", ctx, "--quiet", "--report", "all", "--format", "json", "--output", rep,
-                          "--scanners", ",".join(c["k8s_scanners"]), "--disable-node-collector"], timeout=c["timeout"] * 20)
-        if rc != 0 or not os.path.exists(rep):
-            return {**res, "state": "error", "error": f"trivy k8s rc={rc}: {mask(err[-300:])}"}
-        fs = parse_trivy(pathlib.Path(rep).read_text())
+                if run([c["bins"]["kompose"], "convert", "-f", str(root / f), "-o", od + "/"], timeout=120)[0] == 0:
+                    apply(od, f, recursive=True)
+            res["compose"] = "converted"
+        fs = [f for f in scan("repo") if f["key"] not in platform]
         ev = evaluate(fs, c["k8s_block"], baseline)
-        return {**res, "state": "block" if ev["blocking"] else "pass", "critical": _sev_count(fs, "CRITICAL"),
-                "high": _sev_count(fs, "HIGH"), "new_blocking": [f["key"] for f in ev["blocking"]], "findings": fs}
+        return {**res, "state": "block" if ev["blocking"] else ("incomplete" if res["apply_failed"] else "pass"), "platform_findings": len(platform),
+                "critical": _sev_count(fs, "CRITICAL"), "high": _sev_count(fs, "HIGH"),
+                "new_blocking": [f["key"] for f in ev["blocking"]], "findings": fs}
+    except ScanError as e:
+        return {**res, "state": "error", "error": str(e)}
     finally:
-        run([c["bins"]["kind"], "delete", "cluster", "--name", name], timeout=300)
+        run([c["bins"]["kind"], "delete", "cluster", "--name", name, "--kubeconfig", kc], timeout=300)
         shutil.rmtree(work, ignore_errors=True)
 
 
@@ -577,7 +598,7 @@ def _emit(obj, code):
 
 
 def _verdict_code(v):
-    return 1 if v == "block" else 0
+    return 1 if v == "block" else 2 if v in ("error", "incomplete") else 0
 
 
 def main(argv=None, run=None, env=None, guard=None) -> int:
