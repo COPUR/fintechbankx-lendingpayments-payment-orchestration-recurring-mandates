@@ -91,23 +91,57 @@ def load_config(env=None) -> dict:
     if not scanners or any(s not in ("misconfig", "vuln") for s in scanners):
         raise ConfigError("SHIFT_LEFT_K8S_SCANNERS must be misconfig and/or vuln")
     bins = {k[len("SHIFT_LEFT_"):-len("_BIN")].lower(): v[k] for k in DEFAULTS if k.endswith("_BIN")}
+    prebuild = v["SHIFT_LEFT_PREBUILD"].strip()
+    prebuild_argv = []
+    if prebuild:
+        try:
+            prebuild_argv = validate_argv(shlex.split(prebuild))
+        except (TypeError, ValueError) as e:
+            raise ConfigError(f"SHIFT_LEFT_PREBUILD is not an allowed argv command: {e}")
     return {"dep_block": _sevs("SHIFT_LEFT_DEP_BLOCK", v["SHIFT_LEFT_DEP_BLOCK"]),
             "image_block": _sevs("SHIFT_LEFT_IMAGE_BLOCK", v["SHIFT_LEFT_IMAGE_BLOCK"]),
             "k8s_block": _sevs("SHIFT_LEFT_K8S_BLOCK", v["SHIFT_LEFT_K8S_BLOCK"]),
             "code_block": _sevs("SHIFT_LEFT_CODE_BLOCK", v["SHIFT_LEFT_CODE_BLOCK"]),
             "agent_config_block": _sevs("SHIFT_LEFT_AGENT_CONFIG_BLOCK", v["SHIFT_LEFT_AGENT_CONFIG_BLOCK"]),
             "baseline": v["SHIFT_LEFT_BASELINE"], "osv_resolve": resolve == "true", "osv_db": os.path.expanduser(v["SHIFT_LEFT_OSV_DB"]), "timeout": timeout,
-            "images": images, "prebuild": v["SHIFT_LEFT_PREBUILD"].strip(), "k8s_paths": [p.strip() for p in v["SHIFT_LEFT_K8S_PATHS"].split(",") if p.strip()],
+            "images": images, "prebuild": prebuild, "prebuild_argv": prebuild_argv, "k8s_paths": [p.strip() for p in v["SHIFT_LEFT_K8S_PATHS"].split(",") if p.strip()],
             "k8s_scanners": scanners, "tools_dir": os.path.expanduser(v["SHIFT_LEFT_TOOLS_DIR"]), "mac_guard": os.path.expanduser(v["SHIFT_LEFT_MAC_GUARD"]), "bins": bins}
 
 
 # ---------------------------------------------------------------- runners
-def _default_run(cmd, env=None, cwd=None, timeout=None, input=None):
-    """argv list only, never a shell: config values can never be interpreted by a shell."""
+SHELL_INTERPRETERS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "fish", "ash", "busybox", "env", "xargs",
+                               "eval", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh"})
+
+
+def validate_argv(cmd) -> list:
+    """Command-injection guard (Ali, 9 Dec 2026): only a non-empty argv list of str, no NUL/newline in the program,
+    and never a shell interpreter or a launcher that runs one (env, xargs). Arguments are passed literally."""
     if not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) for x in cmd):
         raise TypeError("command must be a non-empty argv list of str")
-    r = subprocess.run(cmd, shell=False, text=True, capture_output=True, env=env, cwd=cwd, timeout=timeout, input=input)
-    return r.returncode, r.stdout, r.stderr
+    prog = cmd[0]
+    if not prog.strip() or "\x00" in prog or "\n" in prog or any(ch.isspace() for ch in prog):
+        raise ValueError("program must be a single executable path")
+    if any("\x00" in a for a in cmd[1:]):
+        raise ValueError("arguments must not contain NUL")
+    if os.path.basename(prog).lower() in SHELL_INTERPRETERS:
+        raise ValueError(f"shell interpreters and launchers are not allowed: {os.path.basename(prog)}")
+    return list(cmd)
+
+
+def _default_run(cmd, env=None, cwd=None, timeout=None, input=None):
+    """argv list only, never a shell: validated argv goes to Popen(args=[exe, *args], shell=False)."""
+    argv = validate_argv(cmd)
+    exe, *args = argv
+    proc = subprocess.Popen(args=[exe, *args], executable=exe, shell=False, text=True, env=env, cwd=cwd,
+                            stdin=subprocess.PIPE if input is not None else None,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        out, err = proc.communicate(input=input, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        raise
+    return proc.returncode, out, err
 
 
 def _default_guard(c) -> dict:
@@ -449,7 +483,7 @@ def image_scan(root, c: dict, baseline: set, out_dir, run=None) -> dict:
     res, sboms, blocking = [], [], []
     pre = "none"
     if c["prebuild"]:
-        rc, _, err = run(shlex.split(c["prebuild"]), cwd=str(root), timeout=c["timeout"] * 30)
+        rc, _, err = run(list(c["prebuild_argv"]), cwd=str(root), timeout=c["timeout"] * 30)
         if rc != 0:
             raise ScanError(f"prebuild rc={rc}: {mask(err[-300:])}")
         pre = "ok"
