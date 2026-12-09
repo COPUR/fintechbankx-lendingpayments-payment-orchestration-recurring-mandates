@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -46,6 +47,7 @@ public class JpaVrpPaymentAdapter implements VrpPaymentPort {
         entity.setCopResult(payment.copResult());
         entity.setCopCheckId(payment.copCheckId());
         entity.setHitlAction(payment.hitlAction());
+        entity.setLatencyMs(payment.latencyMs());
         return toDomain(paymentJpaRepository.saveAndFlush(entity));
     }
 
@@ -58,12 +60,27 @@ public class JpaVrpPaymentAdapter implements VrpPaymentPort {
     public BigDecimal sumAcceptedAmountByConsentAndPeriod(String consentId, String periodKey) {
         // Acquire DB row lock on consent inside the transaction to close any READ_COMMITTED window after Redis unlock.
         consentJpaRepository.findByIdForUpdate(consentId);
+        return sumAcceptedAmountByConsentAndPeriodReadOnly(consentId, periodKey);
+    }
+
+    @Override
+    public BigDecimal sumAcceptedAmountByConsentAndPeriodReadOnly(String consentId, String periodKey) {
         BigDecimal sum = paymentJpaRepository.sumAmountByConsentIdAndPeriodKeyAndStatus(
                 consentId,
                 periodKey,
                 VrpPaymentStatus.ACCEPTED
         );
         return sum != null ? sum : BigDecimal.ZERO;
+    }
+
+    @Override
+    public List<VrpPayment> findByConsentIds(List<String> consentIds) {
+        if (consentIds == null || consentIds.isEmpty()) {
+            return List.of();
+        }
+        return paymentJpaRepository.findByConsentIdIn(consentIds).stream()
+                .map(JpaVrpPaymentAdapter::toDomain)
+                .toList();
     }
 
     private static VrpPayment toDomain(VrpPaymentEntity entity) {
@@ -81,7 +98,8 @@ public class JpaVrpPaymentAdapter implements VrpPaymentPort {
                 entity.getPayeeIban(),
                 entity.getCopResult(),
                 entity.getCopCheckId(),
-                entity.getHitlAction()
+                entity.getHitlAction(),
+                entity.getLatencyMs()
         );
     }
 }

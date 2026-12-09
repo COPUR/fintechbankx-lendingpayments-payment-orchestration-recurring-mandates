@@ -31,6 +31,17 @@ for spec in "${specs[@]}"; do
     echo "[fapi-guard] skipping internal jwt lifecycle spec: $spec"
     continue
   fi
+  if [[ "$bn" == "dashboard-ui-v1.yaml" ]]; then
+    if ! grep -qi 'x-fapi-interaction-id' "$spec"; then
+      echo "[fapi-guard] missing x-fapi-interaction-id in $spec"
+      fail=1
+    fi
+    if ! grep -qi 'BearerAuth' "$spec"; then
+      echo "[fapi-guard] missing OIDC PKCE BearerAuth securityScheme in $spec"
+      fail=1
+    fi
+    continue
+  fi
 
   if ! grep -qi 'x-fapi-interaction-id' "$spec"; then
     echo "[fapi-guard] missing x-fapi-interaction-id in $spec"

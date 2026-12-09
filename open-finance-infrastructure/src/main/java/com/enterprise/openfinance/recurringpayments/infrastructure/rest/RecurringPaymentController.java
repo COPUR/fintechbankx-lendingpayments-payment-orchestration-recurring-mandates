@@ -73,6 +73,13 @@ public class RecurringPaymentController {
         }
         String tppId = resolveVerifiedTppId(financialId);
 
+        BigDecimal perPaymentCap = request.data().perPaymentCapAmount() != null && !request.data().perPaymentCapAmount().isBlank()
+                ? new BigDecimal(request.data().perPaymentCapAmount())
+                : null;
+        BigDecimal monthlyCap = request.data().monthlyCapAmount() != null && !request.data().monthlyCapAmount().isBlank()
+                ? new BigDecimal(request.data().monthlyCapAmount())
+                : null;
+
         var command = new CreateVrpConsentCommand(
                 tppId,
                 request.data().psuId(),
@@ -80,7 +87,9 @@ public class RecurringPaymentController {
                 request.data().limit().currency(),
                 request.data().expiryDateTime(),
                 interactionId,
-                Boolean.TRUE.equals(request.data().requireSca())
+                Boolean.TRUE.equals(request.data().requireSca()),
+                perPaymentCap,
+                monthlyCap
         );
 
         var consent = useCase.createConsent(command);
@@ -202,18 +211,30 @@ public class RecurringPaymentController {
             throw new IllegalArgumentException("Payment Data and InstructedAmount are required");
         }
         String tppId = resolveVerifiedTppId(financialId);
-
-        var command = new SubmitVrpPaymentCommand(
-                tppId,
-                request.data().consentId(),
-                idempotencyKey,
-                new BigDecimal(request.data().instructedAmount().amount()),
-                request.data().instructedAmount().currency(),
-                interactionId,
-                request.data().payeeName(),
-                request.data().payeeIban(),
-                request.data().humanConfirmation()
-        );
+        SubmitVrpPaymentCommand command;
+        try {
+            command = new SubmitVrpPaymentCommand(
+                    tppId,
+                    request.data().consentId(),
+                    idempotencyKey,
+                    new BigDecimal(request.data().instructedAmount().amount()),
+                    request.data().instructedAmount().currency(),
+                    interactionId,
+                    request.data().payeeName(),
+                    request.data().payeeIban(),
+                    request.data().humanConfirmation()
+            );
+        } catch (IllegalArgumentException ex) {
+            if (request.data().consentId() != null && !request.data().consentId().isBlank()) {
+                useCase.getConsent(new GetVrpConsentQuery(request.data().consentId(), tppId, interactionId))
+                        .ifPresent(existing -> {
+                            if (existing.isRevoked()) {
+                                throw new ForbiddenException("Consent Revoked");
+                            }
+                        });
+            }
+            throw ex;
+        }
 
         var result = useCase.submitCollection(command);
         VrpPaymentResponse response = VrpPaymentResponse.from(

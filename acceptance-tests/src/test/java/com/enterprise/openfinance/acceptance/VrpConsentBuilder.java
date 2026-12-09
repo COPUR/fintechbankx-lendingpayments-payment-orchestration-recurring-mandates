@@ -33,7 +33,7 @@ public final class VrpConsentBuilder {
 
     private String psuId = "cust-001";
     private String tppId = "TPP-BDSP-01";
-    private BigDecimal perPaymentCap = new BigDecimal("300.00");
+    private BigDecimal perPaymentCap = null;
     private BigDecimal monthlyCap = new BigDecimal("1000.00");
     private String currency = "AED";
     private int validDays = 30;
@@ -70,7 +70,7 @@ public final class VrpConsentBuilder {
     }
 
     public BigDecimal getPerPaymentCap() {
-        return perPaymentCap;
+        return perPaymentCap != null ? perPaymentCap : new BigDecimal("300.00");
     }
 
     public String getTppId() {
@@ -86,6 +86,10 @@ public final class VrpConsentBuilder {
         limit.put("Amount", monthlyCap.toPlainString());
         limit.put("Currency", currency);
         data.put("ExpiryDateTime", expiry.toString());
+        if (perPaymentCap != null) {
+            data.put("PerPaymentCapAmount", perPaymentCap.toPlainString());
+            data.put("MonthlyCapAmount", monthlyCap.toPlainString());
+        }
         return root.toString();
     }
 

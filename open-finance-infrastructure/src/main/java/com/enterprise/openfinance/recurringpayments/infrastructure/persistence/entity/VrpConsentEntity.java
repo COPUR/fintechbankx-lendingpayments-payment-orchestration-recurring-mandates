@@ -42,6 +42,12 @@ public class VrpConsentEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    @Column(name = "per_payment_cap_amount", precision = 19, scale = 4)
+    private BigDecimal perPaymentCapAmount;
+
+    @Column(name = "monthly_cap_amount", precision = 19, scale = 4)
+    private BigDecimal monthlyCapAmount;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -108,6 +114,22 @@ public class VrpConsentEntity {
 
     public void setRevokedAt(Instant revokedAt) {
         this.revokedAt = revokedAt;
+    }
+
+    public BigDecimal getPerPaymentCapAmount() {
+        return perPaymentCapAmount;
+    }
+
+    public void setPerPaymentCapAmount(BigDecimal perPaymentCapAmount) {
+        this.perPaymentCapAmount = perPaymentCapAmount;
+    }
+
+    public BigDecimal getMonthlyCapAmount() {
+        return monthlyCapAmount;
+    }
+
+    public void setMonthlyCapAmount(BigDecimal monthlyCapAmount) {
+        this.monthlyCapAmount = monthlyCapAmount;
     }
 
     public Long getVersion() {

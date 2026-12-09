@@ -35,7 +35,7 @@ jobs:
 
   test:
     name: ci/test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -60,7 +60,28 @@ jobs:
           test -s .eval.sha256
           shasum -a 256 -c .eval.sha256
 
+      - name: Build OPF Dashboard UI and install Playwright Chromium for OF-J4-DASH-UI
+        shell: bash
+        env:
+          NPM_CONFIG_CACHE: /tmp/.npm
+        run: |
+          set -euo pipefail
+          if grep -q '26.04' /etc/os-release 2>/dev/null; then
+            export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')"
+            echo "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=${PLAYWRIGHT_HOST_PLATFORM_OVERRIDE}" >> "$GITHUB_ENV"
+          fi
+          rm -rf /tmp/opf-v4
+          git clone --depth=1 https://github.com/COPUR/OPF_Agentive_Platform_V4.git /tmp/opf-v4
+          if [ ! -f /tmp/opf-v4/frontend-x-bank-souq/src/auth/pkceAuth.ts ]; then
+            rm -rf /tmp/opf-v4
+            git clone --depth=1 -b feat/opf-47-of-j4-dash-ui https://github.com/COPUR/OPF_Agentive_Platform_V4.git /tmp/opf-v4
+          fi
+          (cd /tmp/opf-v4/frontend-x-bank-souq && npm ci --ignore-scripts && npm run build)
+          (cd acceptance-tests/e2e && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --ignore-scripts && npx playwright install --with-deps chromium)
+
       - name: Run tests and coverage gates
+        env:
+          OPF_UI_DIST_DIR: /tmp/opf-v4/frontend-x-bank-souq/dist
         run: gradle --no-daemon clean check
 
       - name: Assert test execution produced reports

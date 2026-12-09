@@ -24,5 +24,6 @@ public class OpfAcceptanceSpringConfig {
     @DynamicPropertySource
     static void registerContainerProperties(DynamicPropertyRegistry registry) {
         OpfTestcontainersEnvironment.registerProperties(registry);
+        AcceptanceUiAndOidcHarness.ensureStartedAndRegisterProperties(registry);
     }
 }

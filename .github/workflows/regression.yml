@@ -21,7 +21,7 @@ permissions:
 jobs:
   regression:
     name: regression
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: write
@@ -59,17 +59,37 @@ jobs:
           mapfile -t features < <(find acceptance-tests/src/test/resources/features -name '*.feature' | sort)
           npx -y --ignore-scripts gherkin-lint@4.2.4 -c .gherkin-lintrc "${features[@]}"
 
+      - name: Build OPF Dashboard UI and install Playwright Chromium for OF-J4-DASH-UI
+        shell: bash
+        env:
+          NPM_CONFIG_CACHE: /tmp/.npm
+        run: |
+          set -euo pipefail
+          if grep -q '26.04' /etc/os-release 2>/dev/null; then
+            export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')"
+            echo "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=${PLAYWRIGHT_HOST_PLATFORM_OVERRIDE}" >> "$GITHUB_ENV"
+          fi
+          rm -rf /tmp/opf-v4
+          git clone --depth=1 https://github.com/COPUR/OPF_Agentive_Platform_V4.git /tmp/opf-v4
+          if [ ! -f /tmp/opf-v4/frontend-x-bank-souq/src/auth/pkceAuth.ts ]; then
+            rm -rf /tmp/opf-v4
+            git clone --depth=1 -b feat/opf-47-of-j4-dash-ui https://github.com/COPUR/OPF_Agentive_Platform_V4.git /tmp/opf-v4
+          fi
+          (cd /tmp/opf-v4/frontend-x-bank-souq && npm ci --ignore-scripts && npm run build)
+          (cd acceptance-tests/e2e && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --ignore-scripts && npx playwright install --with-deps chromium)
+
       - name: Run OPF MVP acceptance tests
         shell: bash
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           INPUT_TAGS: ${{ inputs.tags }}
+          OPF_UI_DIST_DIR: /tmp/opf-v4/frontend-x-bank-souq/dist
         run: |
           set -euo pipefail
           if [ -n "$INPUT_TAGS" ]; then
             gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="$INPUT_TAGS" --console=plain
           else
-            gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="(@mvp and @smoke and @opf) or (@opf and @mvp-v0.1) or (@opf and @mvp2) or (@opf and @mvp3)" --console=plain
+            gradle --no-daemon :acceptance-tests:test -Dcucumber.filter.tags="(@mvp and @smoke and @opf) or (@opf and @mvp-v0.1) or (@opf and @mvp2) or (@opf and @mvp3) or (@opf and @mvp4)" --console=plain
           fi
 
       - name: Verify Cucumber reports exist
@@ -97,6 +117,7 @@ jobs:
               features = json.load(cfh)
           j2_revoke = []
           j3_cop_pay = []
+          j4_dash_ui = []
           for feat in features:
               tags = {t["name"] for t in feat.get("tags", [])}
               if "@OF-J2-REVOKE" in tags:
@@ -111,11 +132,19 @@ jobs:
                           continue
                       statuses = [s.get("result", {}).get("status", "untested") for s in el.get("steps", [])]
                       j3_cop_pay.append((el.get("name"), all(st == "passed" for st in statuses)))
+              if "@OF-J4-DASH-UI" in tags:
+                  for el in feat.get("elements", []):
+                      if el.get("type", el.get("keyword", "")).lower().startswith("background"):
+                          continue
+                      statuses = [s.get("result", {}).get("status", "untested") for s in el.get("steps", [])]
+                      j4_dash_ui.append((el.get("name"), all(st == "passed" for st in statuses)))
           if not j2_revoke or not all(ok for _, ok in j2_revoke):
               raise SystemExit(f"OF-J2-REVOKE acceptance suite missing or failed: {j2_revoke}")
           if not j3_cop_pay or not all(ok for _, ok in j3_cop_pay):
               raise SystemExit(f"OF-J3-COP-PAY acceptance suite missing or failed: {j3_cop_pay}")
-          print(f"OF-J2-REVOKE verified passed: {len(j2_revoke)} scenarios; OF-J3-COP-PAY verified passed: {len(j3_cop_pay)} scenarios")
+          if not j4_dash_ui or not all(ok for _, ok in j4_dash_ui):
+              raise SystemExit(f"OF-J4-DASH-UI acceptance suite missing or failed: {j4_dash_ui}")
+          print(f"OF-J2-REVOKE verified passed: {len(j2_revoke)}; OF-J3-COP-PAY verified passed: {len(j3_cop_pay)}; OF-J4-DASH-UI verified passed: {len(j4_dash_ui)}")
           PY
 
       - name: Compute MVP shippability scorecard
@@ -207,7 +236,7 @@ jobs:
     name: cumulative-regression
     needs: regression
     if: ${{ inputs.tags == '' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -227,9 +256,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s regression/MVP-3.manifest
+          test -s regression/MVP-4.manifest
           python3 scripts/ci/verify-cumulative-manifest.py \
-            --manifest regression/MVP-3.manifest \
+            --manifest regression/MVP-4.manifest \
             --cucumber artifacts-download/acceptance-tests/target/cucumber.json \
             --score artifacts-download/reports/score.json \
             --repo-root .

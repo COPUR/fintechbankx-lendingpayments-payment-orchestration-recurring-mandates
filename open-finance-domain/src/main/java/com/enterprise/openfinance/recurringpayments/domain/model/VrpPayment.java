@@ -17,7 +17,8 @@ public record VrpPayment(
         String payeeIban,
         String copResult,
         String copCheckId,
-        String hitlAction
+        String hitlAction,
+        Long latencyMs
 ) {
 
     public VrpPayment(
@@ -32,7 +33,27 @@ public record VrpPayment(
             Instant createdAt
     ) {
         this(paymentId, consentId, tppId, idempotencyKey, amount, currency, periodKey, status, createdAt,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
+    }
+
+    public VrpPayment(
+            String paymentId,
+            String consentId,
+            String tppId,
+            String idempotencyKey,
+            BigDecimal amount,
+            String currency,
+            String periodKey,
+            VrpPaymentStatus status,
+            Instant createdAt,
+            String payeeName,
+            String payeeIban,
+            String copResult,
+            String copCheckId,
+            String hitlAction
+    ) {
+        this(paymentId, consentId, tppId, idempotencyKey, amount, currency, periodKey, status, createdAt,
+                payeeName, payeeIban, copResult, copCheckId, hitlAction, null);
     }
 
     public VrpPayment {

@@ -74,7 +74,7 @@ public final class OpfTestcontainersEnvironment {
         .withNetwork(NETWORK)
         .withNetworkAliases("opf-redis")
         .withExposedPorts(6379)
-        .withStartupTimeout(Duration.ofSeconds(30));
+        .withStartupTimeout(Duration.ofSeconds(90));
 
     @SuppressWarnings("resource")
     private static final GenericContainer<?> WIREMOCK = new GenericContainer<>(
@@ -84,9 +84,10 @@ public final class OpfTestcontainersEnvironment {
     )
         .withNetwork(NETWORK)
         .withNetworkAliases("opf-wiremock")
+        .withEnv("JAVA_OPTS", "-Xms64m -Xmx160m")
         .withExposedPorts(8080)
         .waitingFor(Wait.forHttp("/__admin/mappings").forStatusCode(200))
-        .withStartupTimeout(Duration.ofSeconds(30));
+        .withStartupTimeout(Duration.ofSeconds(120));
 
     static {
         Startables.deepStart(POSTGRES, KAFKA, REDIS, WIREMOCK).join();

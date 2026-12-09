@@ -2,7 +2,7 @@
 #   api/openapi/recurring-mandates-service.yaml (POST /payment-consents, POST /payments)
 #   api/openapi/defined-schedule-consents-v1.yaml (OF-08, merged OPF-28 #15 @93ef3492)
 # Topics: evt.pay.mandate.v1, evt.pay.payment.v1, evt.pay.payment.failed.v1, evt.of.consent.v1
-# Kaneo: OPF-33, OPF-34, OPF-32 (productionise InMemoryVrpIdempotencyAdapter), OPF-44, OPF-45 (09_of_j3_cop_pay_journey.feature)
+# Kaneo: OPF-33, OPF-34, OPF-32 (productionise InMemoryVrpIdempotencyAdapter), OPF-44, OPF-45 (09_of_j3_cop_pay_journey.feature), OPF-36, OPF-46/OPF-47 (10_of_j4_dash_ui.feature)
 # Steps v1.1 (STEP-CHANGES-v1.1.md)
 @mvp @opf @OF-J2 @UC-OF-06 @UC-OF-07
 Feature: Bills and top-ups under a variable recurring payment consent

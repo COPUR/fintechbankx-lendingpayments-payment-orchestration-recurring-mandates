@@ -15,8 +15,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -24,6 +27,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -40,12 +44,16 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -70,6 +78,38 @@ public class RuntimeSecurityConfiguration {
             throw new IllegalStateException("StringRedisTemplate is required for DPoP replay store in postgres-redis mode");
         }
         return new InMemoryDpopReplayStore();
+    }
+
+    @Bean
+    @Order(1)
+    public SecurityFilterChain dashboardSecurityFilterChain(
+            HttpSecurity http,
+            JwtDecoder jwtDecoder,
+            ObjectMapper objectMapper,
+            @Value("${openfinance.security.cors-allowed-origins:${OPF_CORS_ALLOWED_ORIGINS:http://localhost:18402}}") String corsAllowedOrigins
+    ) throws Exception {
+        return http
+            .securityMatcher("/open-finance/v1/dashboard/**")
+            .csrf(AbstractHttpConfigurer::disable)
+            .cors(cors -> cors.configurationSource(dashboardCorsConfigurationSource(corsAllowedOrigins)))
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.OPTIONS, "/open-finance/v1/dashboard/**").permitAll()
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(oauth2 -> oauth2
+                .bearerTokenResolver(RuntimeSecurityConfiguration::resolveBearerToken)
+                .jwt(jwt -> jwt
+                    .decoder(jwtDecoder)
+                    .jwtAuthenticationConverter(runtimeJwtScopeConverter()))
+                .authenticationEntryPoint((request, response, authException) ->
+                    writeBearerUnauthorized(
+                        request,
+                        response,
+                        objectMapper,
+                        "invalid_token",
+                        "Valid customer OIDC Bearer JWT access token is required."
+                    )))
+            .build();
     }
 
     @Bean
@@ -159,7 +199,24 @@ public class RuntimeSecurityConfiguration {
     public static OAuth2TokenValidator<Jwt> buildTokenValidator(String issuerUri, String audience) {
         List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
         if (issuerUri != null && !issuerUri.isBlank()) {
-            validators.add(JwtValidators.createDefaultWithIssuer(issuerUri.trim()));
+            Set<String> allowedIssuers = Arrays.stream(issuerUri.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isBlank())
+                    .collect(Collectors.toSet());
+            if (allowedIssuers.size() <= 1) {
+                validators.add(JwtValidators.createDefaultWithIssuer(allowedIssuers.iterator().next()));
+            } else {
+                validators.add(new JwtTimestampValidator());
+                validators.add(jwt -> {
+                    String iss = jwt.getIssuer() != null ? jwt.getIssuer().toString() : "";
+                    if (allowedIssuers.contains(iss)) {
+                        return OAuth2TokenValidatorResult.success();
+                    }
+                    return OAuth2TokenValidatorResult.failure(
+                        new OAuth2Error("invalid_token", "JWT issuer not trusted: " + iss, null)
+                    );
+                });
+            }
         } else {
             validators.add(JwtValidators.createDefault());
         }
@@ -209,6 +266,48 @@ public class RuntimeSecurityConfiguration {
             }
         }
         return authorities;
+    }
+
+    public static CorsConfigurationSource dashboardCorsConfigurationSource(String allowedOriginsCsv) {
+        CorsConfiguration config = new CorsConfiguration();
+        List<String> origins = Arrays.stream((allowedOriginsCsv == null ? "" : allowedOriginsCsv).split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank() && !"*".equals(s))
+                .toList();
+        config.setAllowedOrigins(origins);
+        config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-FAPI-Interaction-ID", "Idempotency-Key"));
+        config.setExposedHeaders(List.of("X-FAPI-Interaction-ID", "Cache-Control"));
+        config.setAllowCredentials(false);
+        config.setMaxAge(300L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/open-finance/v1/dashboard/**", config);
+        return source;
+    }
+
+    public static String resolveBearerToken(HttpServletRequest request) {
+        String auth = request.getHeader("Authorization");
+        if (auth == null || !auth.startsWith("Bearer ")) {
+            return null;
+        }
+        String token = auth.substring("Bearer ".length()).trim();
+        return token.isEmpty() ? null : token;
+    }
+
+    public static void writeBearerUnauthorized(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            ObjectMapper objectMapper,
+            String code,
+            String message
+    ) throws IOException {
+        SecurityContextHolder.clearContext();
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setHeader("WWW-Authenticate", "Bearer error=\"" + code + "\"");
+        response.setHeader("Cache-Control", "no-store");
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        VrpErrorResponse body = VrpErrorResponse.of(code, message, request.getHeader("X-FAPI-Interaction-ID"));
+        response.getWriter().write(objectMapper.writeValueAsString(body));
     }
 
     static String resolveDpopToken(HttpServletRequest request) {

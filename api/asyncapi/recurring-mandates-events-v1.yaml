@@ -120,6 +120,7 @@ components:
             - AWAITING_AUTHORISATION
             - AUTHORISED
             - REVOKED
+            - Revoked
         maxAmount:
           type: string
           pattern: "^\\d+(\\.\\d{1,4})?$"

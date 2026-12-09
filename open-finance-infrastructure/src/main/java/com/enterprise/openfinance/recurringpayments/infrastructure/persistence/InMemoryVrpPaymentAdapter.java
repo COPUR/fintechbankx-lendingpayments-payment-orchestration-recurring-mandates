@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,5 +36,13 @@ public class InMemoryVrpPaymentAdapter implements VrpPaymentPort {
                 .filter(payment -> payment.periodKey().equals(periodKey))
                 .map(VrpPayment::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Override
+    public List<VrpPayment> findByConsentIds(List<String> consentIds) {
+        if (consentIds == null || consentIds.isEmpty()) {
+            return List.of();
+        }
+        return data.values().stream().filter(p -> consentIds.contains(p.consentId())).toList();
     }
 }
