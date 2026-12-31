@@ -1,6 +1,6 @@
 # Step changeset v1.1 (MVP Gherkin suite)
 
-Ali, t98u (5 Dec 2026, 15:34 Asia/Dubai): "Improve all steps in each mvp." One versioned changeset for every existing MVP feature (all families, v0.1 to v0.4) and the new ADM features.
+Owner, t98u (5 Dec 2026, 15:34 Asia/Dubai): "Improve all steps in each mvp." One versioned changeset for every existing MVP feature (all families, v0.1 to v0.4) and the new ADM features.
 
 ## What changed and why
 

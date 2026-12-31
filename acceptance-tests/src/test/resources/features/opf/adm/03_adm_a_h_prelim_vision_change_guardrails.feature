@@ -1,5 +1,5 @@
 # TOGAF ADM: Preliminary (principles as guardrails), Phase A (vision and stakeholder concerns), Phase H (change management).
-# Principles: bounded journeys per family (Ali t65u), consent checks fail closed (business-choreography/opf.md NFRs).
+# Principles: bounded journeys per family (the owner t65u), consent checks fail closed (business-choreography/opf.md NFRs).
 # Backward compatibility: breaking changes detected with oasdiff (business-architecture-mandate.md, ASP section).
 @mvp @opf @OF-J1
 Feature: OPF ADM guardrails, vision outcomes and change rules
